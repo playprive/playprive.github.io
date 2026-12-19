@@ -1385,6 +1385,9 @@ function connectViewer(){
         if (viewer.state === "watching") toast("A transmissão foi encerrada.");
         waitScreen("Transmissão encerrada", "Quem estava transmitindo encerrou ou removeu você.", false);
         cleanupViewer(false);
+      } else if (data.type === "kicked"){
+        waitScreen("Você foi removido", "Quem estava transmitindo removeu você da transmissão.", false);
+        cleanupViewer(false);
       } else if (data.type === "chat"){
         addChat("viewer-chat", data.from || "Chat", data.text || "", false);
       }
@@ -1400,6 +1403,10 @@ function connectViewer(){
     if (!viewer || viewer.state === "watching"){ try{call.close();}catch(e){} return; }
     viewer.call = call;
     call.answer();
+    try{ call.peerConnection.getReceivers().forEach(r => {
+      if ("jitterBufferTarget" in r) r.jitterBufferTarget = 0;
+      if ("playoutDelayHint" in r) r.playoutDelayHint = 0;
+    }); }catch(e){}
     call.on("stream", stream => {
       if (!viewer) return;
       clearTimeout(viewer.streamTimer);

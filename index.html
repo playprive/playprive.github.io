@@ -1057,8 +1057,7 @@ async function startHost(){
   if (!stream.getAudioTracks().length){
     stream.getTracks().forEach(t => t.stop());
     btn.disabled = false; btn.textContent = "Escolher tela e transmitir";
-    toast("Transmissão bloqueada: a captura veio SEM ÁUDIO. Compartilhe a tela inteira e marque Compartilhar áudio.");
-    showPickerGuide("start");
+    toast("Transmissão bloqueada: a captura veio SEM ÁUDIO. Marca a caixinha Compartilhar áudio na janela do Chrome e tenta de novo.");
     return;
   }
   host = { peer:null, stream, code:makeCode(), viewers:new Map(), startedAt:Date.now(), timer:null, silentAudioTrack:null, banned:new Set(), swapping:false, orphanTracks:[] };
@@ -1154,8 +1153,7 @@ async function swapCapture(){
     if (!host){ newStream.getTracks().forEach(t => t.stop()); return; }
     if (!newStream.getAudioTracks().length){
       newStream.getTracks().forEach(t => t.stop());
-      toast("Troca recusada: a nova captura veio SEM ÁUDIO. A transmissão continua como estava.");
-      showPickerGuide("swap");
+      toast("Troca recusada: a nova captura veio SEM ÁUDIO — marca a caixinha Compartilhar áudio na janela do Chrome. A transmissão continua como estava; clica em Trocar tela pra tentar de novo.");
       return;
     }
     const oldStream = host.stream;

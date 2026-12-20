@@ -239,6 +239,17 @@
   body.cinemode #watchLive .vwrap{position:relative;z-index:2;width:min(100%,calc((100vh - 110px)*16/9));
     margin:0 auto;border-radius:10px;box-shadow:0 30px 90px rgba(0,0,0,.85),0 0 0 1px rgba(201,168,106,.25)}
   body.cinemode #watchLive .vwrap video{max-height:calc(100vh - 110px);width:100%;object-fit:contain;background:#000}
+
+  body.livemode header{display:none!important}
+  .livehead{display:flex;align-items:center;gap:14px}
+  .backbtn{flex:none;background:var(--panel);border:1px solid var(--line);color:var(--text);
+    border-radius:10px;padding:9px 16px;font:inherit;font-weight:700;cursor:pointer}
+  .backbtn:hover{border-color:rgba(201,168,106,.7)}
+  #viewersBox{margin-top:12px;border:1px solid var(--line);border-radius:14px;background:var(--panel);
+    padding:14px 16px;flex:1;min-height:90px;display:flex;flex-direction:column}
+  #viewersBox h3{margin:0 0 8px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#98a2b3}
+  #viewers{margin-top:0;max-height:none;overflow:auto;flex:1}
+  #viewers .empty{color:var(--muted);font-size:14px}
 </style>
 </head>
 <body>
@@ -310,6 +321,7 @@
 
   <section id="live" class="hidden">
     <div class="livehead">
+      <button class="backbtn" onclick="stopAll()" title="Encerra a transmissão e volta pra escolha da janela">← Voltar</button>
       <h2>Você está transmitindo</h2>
       <p class="sub" id="liveWhat"></p>
     </div>
@@ -328,7 +340,7 @@
       </div>
     </div>
         <div class="meter"><i id="meterFill"></i></div>
-        <div id="viewers"></div>
+        <div id="viewersBox"><h3>Quem está assistindo</h3><div id="viewers"><div class="empty">Ninguém ainda. Manda o convite pra galera.</div></div></div>
       </div>
       <div class="card livecard">
         <div style="color:#98a2b3;font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:700">Código da sessão</div>
@@ -764,7 +776,10 @@ function deny(peerId){
 }
 function renderViewers(){
   const box = $("viewers"); box.innerHTML = "";
-  if(!host) return;
+  if(!host || !host.viewers.size){
+    const d=document.createElement("div"); d.className="empty";
+    d.textContent="Ninguém ainda. Manda o convite pra galera."; box.appendChild(d); return;
+  }
   host.viewers.forEach(e => {
     const div = document.createElement("div"); div.className = "viewer";
     const name = document.createElement("span");

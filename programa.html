@@ -3,96 +3,187 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TELA PRIVE para Windows — Janja, deixa eu te explicar</title>
-<meta name="description" content="O governo brasileiro vem tentando censurar a internet. O TELA PRIVE é a resposta: sua tela, só pra quem você chama. Sem conta, sem servidor de vídeo, sem ninguém no meio.">
+<title>TELA PRIVE — Janja, deixa eu te explicar: minha tela é minha</title>
+<meta name="description" content="O governo brasileiro vem tentando censurar a internet. O TELA PRIVE é a resposta: sua tela, só pra quem você chama. Grátis, sem conta, sem servidor de vídeo, sem ninguém no meio.">
 <style>
-  :root{--bg:#07090d;--panel:#0e1219;--panel2:#131926;--line:#1f2735;--gold:#c9a86a;--gold2:#e3c98f;--text:#e8ecf3;--muted:#9aa7ba}
-  *{box-sizing:border-box}
-  body{margin:0;background:radial-gradient(900px 480px at 85% -10%,rgba(201,168,106,.10),transparent 60%),radial-gradient(700px 500px at -10% 110%,rgba(56,89,199,.12),transparent 60%),var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,"Segoe UI",Roboto,sans-serif;line-height:1.6}
-  .wrap{max-width:920px;margin:0 auto;padding:28px 22px 64px}
-  .brand{font-size:15px;font-weight:800;letter-spacing:.22em;text-transform:uppercase}
-  .brand b{color:var(--gold)}
-  .brand a{color:var(--text);text-decoration:none}
-  h1{font-size:clamp(30px,5.5vw,52px);line-height:1.12;letter-spacing:-.02em;margin:44px 0 14px}
-  h1 .gold{color:var(--gold2)}
-  .lead{font-size:18px;color:var(--muted);max-width:680px;margin:0 0 30px}
-  .lead b{color:var(--text)}
-  .cta{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
-  .btn{display:inline-block;background:linear-gradient(160deg,#d8bc82,#b8934f);color:#171207;font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:14px;padding:15px 26px;border-radius:10px;text-decoration:none}
-  .btn:hover{filter:brightness(1.07)}
-  .btn-ghost{display:inline-block;border:1px solid var(--line);color:var(--text);font-weight:700;font-size:14px;padding:14px 22px;border-radius:10px;text-decoration:none;background:var(--panel)}
-  .small{font-size:13px;color:var(--muted)}
-  section{margin-top:52px}
-  h2{font-size:26px;letter-spacing:-.01em;margin:0 0 12px}
-  h2 .gold{color:var(--gold2)}
-  p{color:var(--muted);max-width:720px}
-  p b,li b{color:var(--text)}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin-top:20px}
-  .card{background:linear-gradient(165deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:22px}
-  .card h3{margin:0 0 8px;font-size:16px}
-  .card p{margin:0;font-size:14.5px}
-  ol{color:var(--muted);max-width:720px;padding-left:22px}
-  ol li{margin:8px 0}
-  .manifesto{border:1px solid rgba(201,168,106,.45);border-radius:16px;padding:26px;background:linear-gradient(165deg,rgba(201,168,106,.08),var(--panel))}
-  .manifesto p{font-size:16.5px}
-  .doacao{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
-  .doacao img{width:150px;height:150px;border-radius:12px;background:#fff;transition:width .25s ease,height .25s ease}
-  .doacao img:hover{width:280px;height:280px}
-  footer{margin-top:64px;padding-top:22px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;text-align:center}
+:root{--bg:#07090d;--panel:#0e1219;--panel2:#131926;--line:#1f2735;--line2:#2b3547;--gold:#c9a86a;--gold2:#e3c98f;--text:#e8ecf3;--muted:#9aa7ba}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;color:var(--text);font-family:Inter,ui-sans-serif,system-ui,"Segoe UI",Roboto,sans-serif;line-height:1.6;
+background:radial-gradient(1000px 520px at 85% -10%,rgba(201,168,106,.12),transparent 60%),radial-gradient(800px 560px at -10% 30%,rgba(56,89,199,.12),transparent 60%),var(--bg)}
+nav{position:sticky;top:0;z-index:20;backdrop-filter:blur(16px) saturate(160%);background:rgba(7,9,13,.72);border-bottom:1px solid var(--line)}
+.navin{max-width:1180px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;gap:28px}
+.brand{font-size:15px;font-weight:800;letter-spacing:.22em}.brand b{color:var(--gold)}
+.brand a{color:var(--text);text-decoration:none}
+nav .links{display:flex;gap:22px;margin-left:auto}
+nav .links a{color:var(--muted);text-decoration:none;font-size:14px;font-weight:600}
+nav .links a:hover{color:var(--text)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px 80px}
+.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center;padding:72px 0 64px}
+.kicker{display:inline-flex;gap:8px;align-items:center;border:1px solid rgba(201,168,106,.5);color:var(--gold2);
+border-radius:99px;padding:6px 14px;font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+h1{font-size:clamp(36px,4.6vw,58px);line-height:1.08;letter-spacing:-.025em;margin:22px 0 18px}
+h1 .gold{color:var(--gold2)}
+.lead{font-size:18px;color:var(--muted);margin:0 0 30px;max-width:560px}.lead b{color:var(--text)}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-block;background:linear-gradient(160deg,#dcc088,#b8934f);color:#171207;font-weight:800;letter-spacing:.05em;
+text-transform:uppercase;font-size:13.5px;padding:15px 24px;border-radius:11px;text-decoration:none;box-shadow:0 12px 32px rgba(201,168,106,.22)}
+.btn:hover{filter:brightness(1.08)}
+.btn-ghost{display:inline-block;border:1px solid var(--line2);color:var(--text);font-weight:700;font-size:14px;
+padding:14px 22px;border-radius:11px;text-decoration:none;background:rgba(19,25,38,.7)}
+.small{font-size:13px;color:var(--muted);margin-top:16px}
+.badges{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
+.badges span{border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:7px 14px;font-size:13px;color:var(--muted)}
+.badges b{color:var(--gold2)}
+/* mockup do programa */
+.mock{background:linear-gradient(165deg,#101623,#0a0e15);border:1px solid var(--line2);border-radius:18px;
+box-shadow:0 40px 100px rgba(0,0,0,.6);overflow:hidden}
+.mockbar{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:12px;color:var(--muted);letter-spacing:.14em;font-weight:700}
+.mockbar i{width:11px;height:11px;border-radius:50%;background:#2b3547;display:block}
+.mockbody{padding:18px;display:grid;grid-template-columns:1.5fr 1fr;gap:16px}
+.screen{aspect-ratio:16/9;border-radius:12px;background:radial-gradient(420px 220px at 30% 20%,rgba(56,89,199,.55),transparent),radial-gradient(380px 200px at 80% 90%,rgba(201,168,106,.4),transparent),#0b1220;position:relative;border:1px solid var(--line)}
+.live{position:absolute;left:12px;bottom:12px;background:rgba(10,12,16,.72);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.18);
+border-radius:99px;padding:6px 14px;font-size:11px;font-weight:800;letter-spacing:.14em}
+.live i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#e5484d;margin-right:7px}
+.viewers{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--panel)}
+.viewers h4{margin:0 0 8px;font-size:10.5px;letter-spacing:.16em;color:var(--muted);text-transform:uppercase}
+.viewers div{display:flex;justify-content:space-between;font-size:13px;padding:6px 0;border-top:1px solid var(--line)}
+.viewers div:first-of-type{border-top:none}.viewers em{color:#7ee2a8;font-style:normal;font-size:12px}
+.codecard{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--panel);text-align:center}
+.codecard small{letter-spacing:.16em;color:var(--muted);font-size:10.5px;font-weight:700}
+.codecard .code{font-size:24px;font-weight:800;letter-spacing:.12em;margin:6px 0 12px}
+.qr{width:104px;height:104px;margin:0 auto;border-radius:10px;background:
+conic-gradient(from 90deg,#111 25%,#fff 0 50%,#111 0 75%,#fff 0);background-size:18px 18px;border:8px solid #fff}
+.codecard .invite{margin-top:14px;background:linear-gradient(160deg,#dcc088,#b8934f);color:#171207;font-weight:800;
+font-size:12px;letter-spacing:.06em;border-radius:9px;padding:11px}
+section{margin-top:84px}
+.eyebrow{color:var(--gold);font-size:12px;font-weight:800;letter-spacing:.2em;text-transform:uppercase}
+h2{font-size:clamp(26px,3.4vw,38px);letter-spacing:-.02em;margin:10px 0 14px;line-height:1.15}
+h2 .gold{color:var(--gold2)}
+.sub{color:var(--muted);max-width:720px;font-size:16.5px}.sub b,p b,li b{color:var(--text)}
+.manifesto{border:1px solid rgba(201,168,106,.45);border-radius:20px;padding:40px;
+background:linear-gradient(165deg,rgba(201,168,106,.09),var(--panel) 55%)}
+.manifesto p{color:var(--muted);font-size:17px;max-width:820px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:28px}
+.card{background:linear-gradient(165deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:26px;transition:.2s}
+.card:hover{border-color:rgba(201,168,106,.55);transform:translateY(-2px)}
+.card .ic{width:42px;height:42px;border:1px solid rgba(201,168,106,.55);border-radius:11px;display:grid;place-items:center;color:var(--gold2);margin-bottom:16px}
+.card .ic svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.card h3{margin:0 0 8px;font-size:17px}.card p{margin:0;color:var(--muted);font-size:14.5px}
+.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:28px}
+.dl .card{display:flex;flex-direction:column}.dl .btn,.dl .btn-ghost{margin-top:auto;text-align:center}
+.dl .meta{color:var(--muted);font-size:13px;margin:10px 0 20px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin-top:28px;counter-reset:passo}
+.step{border:1px solid var(--line);border-radius:16px;padding:24px;background:var(--panel)}
+.step::before{counter-increment:passo;content:counter(passo);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;
+border:1px solid rgba(201,168,106,.6);color:var(--gold2);font-weight:800;margin-bottom:14px}
+.step h3{margin:0 0 8px;font-size:16px}.step p{margin:0;color:var(--muted);font-size:14.5px}
+details{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:6px 22px;margin-top:12px}
+summary{cursor:pointer;font-weight:700;padding:14px 0}
+details p{color:var(--muted);margin:0 0 16px}
+.doacao{display:flex;gap:28px;align-items:center;flex-wrap:wrap;border:1px solid var(--line);border-radius:20px;padding:36px;background:linear-gradient(165deg,var(--panel2),var(--panel))}
+.doacao img{width:170px;height:170px;border-radius:14px;background:#fff;transition:width .25s,height .25s}
+.doacao img:hover{width:290px;height:290px}
+.doacao div{flex:1;min-width:260px}.doacao p{color:var(--muted)}
+footer{margin-top:84px;padding-top:26px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;
+display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+@media(max-width:900px){.hero{grid-template-columns:1fr;padding-top:48px}nav .links{display:none}.manifesto{padding:26px}}
 </style>
 </head>
 <body>
-<div class="wrap">
+<nav><div class="navin">
   <div class="brand"><a href="./">TELA <b>PRIVE</b></a></div>
+  <div class="links"><a href="#porque">Por que existe</a><a href="#recursos">Recursos</a><a href="#baixar">Baixar</a><a href="#como">Como usar</a><a href="#faq">Dúvidas</a></div>
+</div></nav>
+<div class="wrap">
+  <header class="hero">
+    <div>
+      <span class="kicker">Grátis · Sem conta · Sem anúncios</span>
+      <h1>Janja, deixa eu te explicar: <span class="gold">minha tela é minha.</span></h1>
+      <p class="lead">O governo brasileiro vem tentando censurar a internet — regular, vigiar, decidir o que pode e o que não pode circular. O <b>TELA PRIVE</b> é a resposta mais simples possível: <b>compartilhar a tela só com quem você chama</b>, direto do seu aparelho pra pessoa, sem plataforma no meio decidindo por você.</p>
+      <div class="cta">
+        <a class="btn" href="#baixar">Baixar grátis</a>
+        <a class="btn-ghost" href="./">Usar pelo navegador</a>
+      </div>
+      <div class="badges"><span><b>1080p 60fps</b> na gameplay</span><span>Áudio <b>só do jogo</b></span><span>Código <b>secreto</b> por sessão</span><span><b>Nada</b> gravado</span></div>
+    </div>
+    <div class="mock" aria-hidden="true">
+      <div class="mockbar"><i></i><i></i><i></i>&nbsp;TELA PRIVE</div>
+      <div class="mockbody">
+        <div>
+          <div class="screen"><span class="live"><i></i>AO VIVO</span></div>
+          <div class="viewers"><h4>Quem está assistindo</h4>
+            <div><span>Amigo do Discord</span><em>assistindo</em></div>
+            <div><span>Primo</span><em>assistindo</em></div>
+          </div>
+        </div>
+        <div class="codecard"><small>CÓDIGO DA SESSÃO</small><div class="code">XXXX-XXXX</div>
+          <div class="qr"></div><div class="invite">COPIAR CONVITE</div>
+        </div>
+      </div>
+    </div>
+  </header>
 
-  <h1>Janja, deixa eu te explicar: <span class="gold">minha tela é minha.</span></h1>
-  <p class="lead">O governo brasileiro vem tentando censurar a internet — regular, vigiar, decidir o que pode e o que não pode circular. O <b>TELA PRIVE</b> nasceu da resposta mais simples possível: <b>compartilhar a tela só com quem eu chamo</b>, direto do meu PC pra pessoa, sem plataforma no meio decidindo por mim.</p>
-
-  <div class="cta">
-    <a class="btn" href="https://github.com/playprive/playprive.github.io/releases/download/v1.0/TELA-PRIVE-Windows.zip">Baixar o programa (Windows)</a>
-    <a class="btn" href="https://github.com/playprive/playprive.github.io/releases/download/v1.0/TELA-PRIVE.apk">Baixar o app Android (APK)</a>
-    <a class="btn-ghost" href="./">Usar pelo navegador, sem baixar</a>
-  </div>
-  <p class="small">Grátis pra baixar e usar · Sem conta e sem cadastro · No celular, o app transmite e assiste; quem só assiste pode entrar pelo link ou QR code sem instalar nada</p>
-
-  <section class="manifesto">
+  <section class="manifesto" id="porque">
+    <span class="eyebrow">Manifesto</span>
     <h2>Por que esse programa <span class="gold">existe</span></h2>
-    <p>Porque assistir a um jogo com um amigo, ver uma série com a galera ou mostrar a tela pra alguém de confiança <b>não deveria passar por um servidor de uma big tech</b>, nem virar dado, nem depender de regra de plataforma que muda amanhã.</p>
-    <p>No TELA PRIVE não tem feed, não tem algoritmo, não tem "conteúdo removido". Tem um <b>código secreto que muda a cada transmissão</b> e a <b>sua aprovação</b> pra cada pessoa que entra. Encerrou, acabou: o código morre e nada ficou gravado em lugar nenhum.</p>
+    <p>Porque assistir a um jogo com um amigo, ver uma série com a galera ou mostrar a tela pra alguém de confiança <b>não deveria passar pelo servidor de uma big tech</b>, nem virar dado, nem depender de regra de plataforma que muda amanhã.</p>
+    <p>Aqui não tem feed, não tem algoritmo, não tem "conteúdo removido". Tem um <b>código secreto que muda a cada transmissão</b> e a <b>sua aprovação</b> pra cada pessoa que entra. Encerrou, acabou: o código morre e nada ficou gravado em lugar nenhum.</p>
     <p>É tecnologia simples a favor de uma ideia antiga: <b>liberdade de se reunir com quem você quer, sem pedir licença</b>.</p>
   </section>
 
-  <section>
-    <h2>O que o programa faz que o navegador <span class="gold">não faz</span></h2>
+  <section id="recursos">
+    <span class="eyebrow">Recursos</span>
+    <h2>O que ele faz que o navegador <span class="gold">não faz</span></h2>
     <div class="grid">
-      <div class="card"><h3>Áudio só do jogo</h3><p>O programa captura só o som do processo que você escolheu. A call do Discord, a música e as notificações <b>não vazam</b> pra quem assiste.</p></div>
-      <div class="card"><h3>Sem janela de escolha</h3><p>Você escolhe a janela do jogo numa lista com miniaturas, dentro do programa. Sem picker do navegador e sem aquela barrinha de "está compartilhando".</p></div>
-      <div class="card"><h3>Controle total</h3><p>Trocar de tela sem desligar, mutar, kickar quem entrou, aceitar automaticamente quem tem o código e delay baixo pra gameplay.</p></div>
-      <div class="card"><h3>Direto e criptografado</h3><p>O vídeo vai do seu PC direto pra pessoa, criptografado. Nenhum servidor de vídeo no caminho e <b>nada fica gravado</b>.</p></div>
-      <div class="card"><h3>Até 1080p 60fps</h3><p>Qualidade de verdade pra gameplay, com ajuste automático conforme a conexão de quem assiste.</p></div>
-      <div class="card"><h3>Quem assiste não instala</h3><p>Seu amigo entra pelo link ou QR code, do PC ou do celular. O programa é só pra quem transmite.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7"/></svg></div><h3>Áudio só do jogo</h3><p>Captura só o som do processo escolhido. A call do Discord, a música e as notificações <b>não vazam</b> pra quem assiste.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg></div><h3>Sem janela de escolha</h3><p>Escolha a janela do jogo numa lista com miniaturas, dentro do programa. Sem picker do navegador e sem barrinha de "está compartilhando".</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 7h13M13 3l4 4-4 4M20 17H7M11 13l-4 4 4 4"/></svg></div><h3>Troca sem desligar</h3><p>Troque de tela no meio da live mantendo código e espectadores. Mute, kicke quem entrou e aprove cada pessoa.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></div><h3>Direto e criptografado</h3><p>O vídeo vai do seu aparelho direto pra pessoa, criptografado. Nenhum servidor de vídeo no caminho e <b>nada fica gravado</b>.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg></div><h3>Delay baixo</h3><p>Até 1080p 60fps com ajuste automático conforme a conexão de quem assiste. Feito pra gameplay, não pra slide.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg></div><h3>Quem assiste não instala</h3><p>Seu amigo entra pelo link ou QR code, do PC ou do celular. O programa é só pra quem transmite — e no Android, transmite também.</p></div>
     </div>
   </section>
 
-  <section>
-    <h2>Como usar</h2>
-    <ol>
-      <li>Baixe o pacote, extraia a pasta <b>TELA-PRIVE</b> e abra o <b>TELA-PRIVE.exe</b>. Não precisa instalar.</li>
-      <li>Se o Windows avisar que o programa é novo (SmartScreen), clique em <b>Mais informações → Executar assim mesmo</b>. É porque o programa ainda não tem assinatura digital paga — o código é aberto pra conferir no GitHub.</li>
-      <li>Escolha a janela do jogo (dica: jogo em <b>janela sem bordas</b> funciona melhor) e clique em <b>Começar transmissão</b>.</li>
-      <li>Mande o convite ou o QR code pra galera. Aprove quem entrar. Pronto.</li>
-    </ol>
+  <section id="baixar">
+    <span class="eyebrow">Download</span>
+    <h2>Baixe do seu jeito, <span class="gold">de graça</span></h2>
+    <div class="dl">
+      <div class="card"><h3>Programa para Windows</h3><p>A experiência completa: áudio só do jogo, modo cinema pra assistir e atualização automática.</p><p class="meta">Arquivo único · não precisa instalar · Windows 10/11</p><a class="btn" href="https://github.com/playprive/playprive.github.io/releases/download/v1.0/TELA-PRIVE-Windows.zip">Baixar para Windows</a></div>
+      <div class="card"><h3>App Android</h3><p>Transmita a tela do celular ou assista de onde estiver, no mesmo código secreto.</p><p class="meta">APK direto · Android 8 ou mais novo</p><a class="btn" href="https://github.com/playprive/playprive.github.io/releases/download/v1.0/TELA-PRIVE.apk">Baixar o APK</a></div>
+      <div class="card"><h3>Pelo navegador</h3><p>Sem baixar nada: transmita uma aba ou assista pelo link, direto do Chrome.</p><p class="meta">Funciona no PC e no celular</p><a class="btn-ghost" href="./">Abrir no navegador</a></div>
+    </div>
+  </section>
+
+  <section id="como">
+    <span class="eyebrow">Como usar</span>
+    <h2>No ar em <span class="gold">quatro passos</span></h2>
+    <div class="steps">
+      <div class="step"><h3>Baixe e abra</h3><p>Extraia a pasta <b>TELA-PRIVE</b> e abra o programa. Não precisa instalar.</p></div>
+      <div class="step"><h3>Escolha a janela</h3><p>Selecione o jogo na lista. Dica: <b>janela sem bordas</b> funciona melhor.</p></div>
+      <div class="step"><h3>Mande o convite</h3><p>Copie o link com o código ou mostre o QR code pra galera.</p></div>
+      <div class="step"><h3>Aprove e jogue</h3><p>Cada pessoa só entra com a sua aprovação. Encerrou, o código morre.</p></div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <span class="eyebrow">Dúvidas</span>
+    <h2>Perguntas <span class="gold">diretas</span></h2>
+    <details><summary>O Windows avisou que o programa é novo. É vírus?</summary><p>Não. O aviso (SmartScreen) aparece porque o programa ainda não tem assinatura digital paga. Clique em <b>Mais informações → Executar assim mesmo</b>. O código é aberto pra conferir no GitHub.</p></details>
+    <details><summary>Quem assiste precisa instalar alguma coisa?</summary><p>Não. Entra pelo link ou QR code, do PC ou do celular, só com o código e a sua aprovação.</p></details>
+    <details><summary>Fica alguma gravação da transmissão?</summary><p>Não. O vídeo vai direto de aparelho pra aparelho, criptografado, sem servidor de vídeo no meio. Quem assiste pode gravar a própria tela — isso nenhum programa do mundo impede.</p></details>
+    <details><summary>Por que é grátis?</summary><p>Porque liberdade não deveria ter mensalidade. Se quiser apoiar, tem o QR de doação Pix aqui embaixo — qualquer valor.</p></details>
   </section>
 
   <section>
-    <h2>Curtiu? <span class="gold">Doe qualquer valor</span></h2>
     <div class="doacao">
       <img src="doacao-qr.png" alt="QR code Pix para doar qualquer valor">
-      <p>O TELA PRIVE é gratuito e sem anúncios. Se ele te salvou de uma plataforma, de uma call vazada ou de uma censura qualquer, <b>aponte a câmera e doe o valor que quiser</b> pelo Pix. Passa o mouse por cima pra ampliar.</p>
+      <div><span class="eyebrow">Apoie o projeto</span>
+      <h2>Curtiu? <span class="gold">Doe qualquer valor</span></h2>
+      <p>Gratuito e sem anúncios. Se ele te salvou de uma plataforma, de uma call vazada ou de uma censura qualquer, <b>aponte a câmera e doe o valor que quiser</b> pelo Pix. Passe o mouse por cima pra ampliar.</p></div>
     </div>
   </section>
 
-  <footer>TELA PRIVE · playprive · sua tela, só pra quem você chama<br>© 2026 ALISSONJM · Todos os direitos reservados</footer>
+  <footer><span>TELA PRIVE · playprive · sua tela, só pra quem você chama</span><span>© 2026 ALISSONJM · Todos os direitos reservados</span></footer>
 </div>
 </body>
 </html>

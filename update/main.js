@@ -25,7 +25,7 @@ function sendLog(msg){
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 980, height: 820, minWidth: 760, minHeight: 620,
+    width: 980, height: 820, resizable: false, maximizable: false, fullscreenable: false,
     backgroundColor: '#0b0d11', title: 'TELA PRIVE', icon: path.join(__dirname, 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: {
@@ -121,6 +121,17 @@ ipcMain.handle('list-sources', async (e) => {
   return { windows, screens };
 });
 
+ipcMain.handle('set-window-live', (e, live) => {
+  if (!validSender(e) || !win || win.isDestroyed()) return false;
+  const on = live === true;
+  win.setResizable(on); win.setMaximizable(on); win.setFullScreenable(on);
+  if (!on){
+    if (win.isFullScreen()) win.setFullScreen(false);
+    if (win.isMaximized()) win.unmaximize();
+    win.setSize(980, 820); win.center();
+  }
+  return true;
+});
 ipcMain.handle('set-source', (e, id) => { if (!validSender(e)) return false; wantedSourceId = typeof id === 'string' ? id : null; return true; });
 
 // Audio so do processo do jogo: helper.exe capture <pid> -> PCM no stdout -> renderer

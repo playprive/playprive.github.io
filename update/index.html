@@ -377,6 +377,7 @@ let audioCtx = null, level = 0;
 
 function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
 function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+function setWindowLive(on){ try{ if(window.prive && prive.setWindowLive) prive.setWindowLive(on); }catch(e){} }
 function log(m){
   const el=$("log"); el.textContent += m + "\n";
   const lines = el.textContent.split("\n");
@@ -525,7 +526,7 @@ async function start(){
       host = h;
       peer.on("open", () => {
         if(host !== h) return;
-        $("code").textContent = code; drawQr(code); log("No ar. Codigo " + code);
+        $("code").textContent = code; drawQr(code); log("No ar. Codigo " + code); setWindowLive(true);
         $("preview").srcObject = stream;
         $("liveWhat").textContent = selected.title + " · áudio só desse processo";
         $("setup").classList.add("hidden"); $("tabs").classList.add("hidden");
@@ -882,6 +883,7 @@ function copyInvite(){
 }
 let stopping = false;
 async function stopAll(){
+  setWindowLive(false);
   if(stopping) return;
   stopping = true;
   try{
@@ -1001,7 +1003,7 @@ function joinWatch(){
       $("watchVideo").srcObject = stream;
       $("watchVideo").play().catch(()=>{});
       watchMsg("Assistindo ao vivo.");
-      document.body.classList.add("cinemode"); startAmbient();
+      document.body.classList.add("cinemode"); startAmbient(); setWindowLive(true);
     });
     
     call.on("close", () => {
@@ -1068,7 +1070,7 @@ function leaveWatch(){
   }
   $("watchVideo").srcObject = null;
   const cb=$("chatBox"); if(cb) cb.innerHTML="";
-  document.body.classList.remove("cinemode"); stopAmbient();
+  document.body.classList.remove("cinemode"); stopAmbient(); setWindowLive(false);
   $("watchLive").classList.add("hidden"); $("watchForm").classList.remove("hidden");
 }
 </script>

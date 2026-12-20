@@ -336,7 +336,7 @@
     <div class="row">
       <button class="ghost" onclick="loadSources()">Atualizar lista</button>
       <button class="main" id="startBtn" disabled onclick="start()">Começar transmissão</button>
-      <span style="flex:1"></span><label class="autoswitch" title="Força passar pelo retransmissor: quem assiste não vê teu IP. Pode atrasar um pouco."><input type="checkbox" id="hideIp" onchange="setHideIp(this.checked)"><span class="sw"></span><span class="at">Esconder meu IP</span></label><label class="autoswitch"><input type="checkbox" id="autoAccept" onchange="setAutoAccept(this.checked)"><span class="sw"></span><span class="at">Aceitar automaticamente</span></label>
+      <span style="flex:1"></span>
     </div>
   </section>
 
@@ -409,7 +409,7 @@ const ICE = { iceServers: [
   { urls: "turn:eu-0.turn.peerjs.com:3478", username: "peerjs", credential: "peerjsp" }
 ]};
 const ICE_RELAY = { iceServers: ICE.iceServers.filter(s => String(s.urls).startsWith("turn:")), iceTransportPolicy: "relay" };
-let hideIpOn = false;
+let hideIpOn = false; // botao removido a pedido do dono
 function setHideIp(on){ hideIpOn = !!on; const el=$("hideIp"); if(el) el.checked = hideIpOn; }
 const $ = id => document.getElementById(id);
 let selected = null; let lastWindowPid = null; let lastWindowTitle = ""; // {kind:'window'|'screen', sourceId, pid, title}
@@ -458,7 +458,7 @@ async function loadSources(targetId, onPick){
     grid.innerHTML = "<p class='sub'>Nenhuma janela encontrada. Abra o jogo e clique em Atualizar lista.</p>";
 }
 loadSources();
-$("autoAccept").checked = false; $("autoAcceptLive").checked = false; // aceitar automatico sempre comeca desligado
+$("autoAcceptLive").checked = false; // aceitar automatico sempre comeca desligado
   { let vol = Number(lsGet("tela-prive-volume")); if(!isFinite(vol) || vol < 0 || vol > 100) vol = 100;
     $("watchVol").value = vol; $("watchVol").style.setProperty("--p", vol + "%"); $("watchVideo").volume = vol / 100; }
 
@@ -660,7 +660,7 @@ var autoAcceptOn = false;
 function setAutoAccept(on){
   autoAcceptOn = on;
   lsSet("tela-prive-auto-accept", on ? "1" : "0");
-  $("autoAccept").checked = on; $("autoAcceptLive").checked = on;
+  $("autoAcceptLive").checked = on;
   if(host){
     host.autoAccept = on;
     if(on) [...host.viewers.values()].filter(e => e.status === "pending").forEach(e => approve(e.conn.peer));
@@ -960,7 +960,7 @@ async function stopAll(){
     workletNode = null;
     // aceitar automatico nao fica ligado pra proxima live
     autoAcceptOn = false;
-    $("autoAccept").checked = false; $("autoAcceptLive").checked = false;
+    $("autoAcceptLive").checked = false;
     $("preview").srcObject = null;
     $("code").textContent = "----";
     $("qr").innerHTML = "";

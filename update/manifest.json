@@ -1,9 +1,9 @@
 {
-  "version": 11,
+  "version": 12,
   "files": {
-    "index.html": "a85a2db8a8561e3f485abe5cf8111fd4e44be8d3ddea94181030dc8bc11d034c",
+    "index.html": "8ca9f5364b2d2ed674ac0c17d6e05a6b07d73ca0278f08e9c537f464ff16649e",
     "main.js": "3b2f3e8414f7ecc854dcc64dcb2da1c1eee9e7a7c2ae7d1df7b50f8362a12bd8",
     "preload.js": "6e133bb2a3b2da5b3adf4db4bbfe1b2144153c9eb5849d3c8ddcbb4534ec1826"
   },
-  "signature": "YiR5BF2MuL4xwd9NTaHh6sjDDxV4T/0Lzvdeu53nrqbtOqFc+iB8S6PTyHKMAjeHwfDch+nIRzy3XRw4+uVhBQ=="
+  "signature": "ZW+VvO9/yPpiiFil5nhxXDBqjfwFy+aVXbUFpqoA2vcOGsqC761fv+itVBtLHfmkFYHMTIrlaPjsRqS3FWeBCQ=="
 }

@@ -526,7 +526,7 @@ async function start(){
       host = h;
       peer.on("open", () => {
         if(host !== h) return;
-        $("code").textContent = code; drawQr(code); log("No ar. Codigo " + code); setWindowLive(true);
+        $("code").textContent = code; drawQr(code); log("No ar. Codigo " + code);
         $("preview").srcObject = stream;
         $("liveWhat").textContent = selected.title + " · áudio só desse processo";
         $("setup").classList.add("hidden"); $("tabs").classList.add("hidden");

@@ -262,6 +262,15 @@
   .livecard .autoswitch{margin-top:auto}
   .viewer{display:flex;align-items:center;justify-content:space-between;gap:10px;
     padding:9px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:var(--panel2)}
+
+  .livehead{align-items:center;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:16px}
+  .livehead h2{margin:0;font-size:21px}
+  .livehead .sub{margin:0;color:var(--muted)}
+  .livestats{margin:18px 0;display:flex;flex-direction:column;gap:10px}
+  .livestats div{display:flex;justify-content:space-between;align-items:center;
+    border:1px solid var(--line);border-radius:10px;padding:11px 14px;background:var(--panel2)}
+  .livestats span{color:var(--muted);font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700}
+  .livestats b{font-size:15px}
 </style>
 </head>
 <body>
@@ -363,6 +372,11 @@
         </div>
         <div class="row" style="flex-direction:column;align-items:stretch;gap:10px;margin-top:16px">
           <button class="main" onclick="copyInvite()">Copiar convite (link + código)</button>
+        </div>
+<div class="livestats">
+          <div><span>Tempo ao vivo</span><b id="liveTimer">00:00</b></div>
+          <div><span>Assistindo</span><b id="liveCount">0</b></div>
+          <div><span>Áudio</span><b>só desse processo</b></div>
         </div>
 <label class="autoswitch"><input type="checkbox" id="autoAcceptLive" onchange="setAutoAccept(this.checked)"><span class="sw"></span><span class="at">Aceitar automaticamente</span></label>
       </div>
@@ -550,7 +564,7 @@ async function start(){
       host = h;
       peer.on("open", () => {
         if(host !== h) return;
-        $("code").textContent = code; drawQr(code); log("No ar. Codigo " + code);
+        $("code").textContent = code; drawQr(code); log("No ar. Codigo " + code); startLiveTimer();
         $("preview").srcObject = stream;
         $("liveWhat").textContent = selected.title + " · áudio só desse processo";
         $("setup").classList.add("hidden"); $("tabs").classList.add("hidden");
@@ -786,7 +800,14 @@ function deny(peerId){
   setTimeout(() => { try{ e.conn.close(); }catch{} }, 300);
   removeEntry(host, peerId);
 }
+let liveTimerInt=null, liveStart=0;
+function startLiveTimer(){ liveStart=Date.now(); stopLiveTimer();
+  const tick=()=>{ const s=Math.floor((Date.now()-liveStart)/1000);
+    const el=$("liveTimer"); if(el) el.textContent=String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0"); };
+  tick(); liveTimerInt=setInterval(tick,1000); }
+function stopLiveTimer(){ if(liveTimerInt){clearInterval(liveTimerInt);liveTimerInt=null;} }
 function renderViewers(){
+  const lc=$("liveCount"); if(lc) lc.textContent = host ? [...host.viewers.values()].filter(e=>e.status==="watching").length : 0;
   const box = $("viewers"); box.innerHTML = "";
   if(!host || !host.viewers.size){
     const d=document.createElement("div"); d.className="empty";
@@ -910,7 +931,7 @@ function copyInvite(){
 }
 let stopping = false;
 async function stopAll(){
-  setWindowLive(false);
+  setWindowLive(false); stopLiveTimer();
   if(stopping) return;
   stopping = true;
   try{

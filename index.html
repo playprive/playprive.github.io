@@ -573,6 +573,44 @@
     .overlay-card{padding:28px 20px}
     .hero{padding:36px 0 36px}
   }
+
+  /* barra liquid glass sobre o video */
+  .vbar{position:absolute;left:50%;transform:translateX(-50%);bottom:64px;z-index:3;display:flex;align-items:center;gap:4px;
+    padding:7px 10px;border-radius:999px;opacity:0;transition:opacity .25s;
+    background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.07) 45%,rgba(255,255,255,.14));
+    backdrop-filter:blur(22px) saturate(190%) brightness(1.12);-webkit-backdrop-filter:blur(22px) saturate(190%) brightness(1.12);
+    border:1px solid rgba(255,255,255,.38);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.65),inset 0 -1px 0 rgba(255,255,255,.18),
+      inset 1px 0 0 rgba(255,255,255,.25),inset -1px 0 0 rgba(255,255,255,.25),
+      0 14px 36px rgba(0,0,0,.38),0 2px 8px rgba(0,0,0,.25)}
+  .stage:hover .vbar,.stage:focus-within .vbar{opacity:1}
+  @media(hover:none){.vbar{opacity:1}}
+  .stage:fullscreen .vbar{bottom:26px}
+  .vbar button{position:relative;width:40px;height:40px;border-radius:50%;border:1px solid transparent;cursor:pointer;
+    background:transparent;color:#fff;display:grid;place-items:center;padding:0;
+    transition:background .2s,border-color .2s,transform .2s,box-shadow .2s}
+  .vbar button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
+    filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))}
+  .vbar button:hover{transform:translateY(-1px) scale(1.06);
+    background:linear-gradient(160deg,rgba(255,255,255,.38),rgba(255,255,255,.12));
+    border-color:rgba(255,255,255,.5);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.8),inset 0 -6px 12px rgba(255,255,255,.12),0 6px 16px rgba(0,0,0,.28)}
+  .vbar button:active{transform:scale(.96)}
+  .vbar button::after{content:attr(data-label);position:absolute;bottom:calc(100% + 12px);left:50%;transform:translateX(-50%) translateY(3px);
+    background:linear-gradient(160deg,rgba(255,255,255,.3),rgba(255,255,255,.12));
+    backdrop-filter:blur(16px) saturate(180%);border:1px solid rgba(255,255,255,.45);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.7),0 8px 20px rgba(0,0,0,.3);
+    color:#fff;font-size:11px;font-weight:600;text-shadow:0 1px 4px rgba(0,0,0,.4);
+    padding:5px 10px;border-radius:999px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s}
+  .vbar button:hover::after{opacity:1;transform:translateX(-50%) translateY(0)}
+  .vbar .vend{background:linear-gradient(160deg,rgba(255,105,97,.92),rgba(214,48,49,.88));color:#fff;
+    border-color:rgba(255,255,255,.45);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 -8px 14px rgba(120,0,0,.28),0 6px 16px rgba(214,48,49,.4)}
+  .vbar .vend:hover{background:linear-gradient(160deg,rgba(255,125,118,.96),rgba(226,59,59,.92));color:#fff}
+  .vsep{width:1px;height:22px;background:linear-gradient(rgba(255,255,255,0),rgba(255,255,255,.5),rgba(255,255,255,0));margin:0 4px}
+  .vlive{display:flex;align-items:center;gap:6px;color:#fff;font-size:10px;font-weight:800;letter-spacing:.14em;
+    padding:0 6px 0 4px;text-shadow:0 1px 6px rgba(0,0,0,.4)}
+  .vlive i{width:7px;height:7px;border-radius:50%;background:#ff453a;box-shadow:0 0 10px #ff453a,inset 0 1px 1px rgba(255,255,255,.8)}
 </style>
 </head>
 <body>
@@ -722,12 +760,18 @@
           <div class="stage">
             <span class="live-badge"><span class="dot live"></span>AO VIVO</span>
             <video id="host-preview" autoplay muted playsinline></video>
+            <div class="vbar">
+              <span class="vlive"><i></i>AO VIVO</span><span class="vsep"></span>
+              <button onclick="showPickerGuide('swap')" data-label="Trocar tela"><svg viewBox="0 0 24 24"><path d="M4 7h13M13 3l4 4-4 4M20 17H7M11 13l-4 4 4 4"/></svg></button>
+              <button onclick="toggleHostPip()" data-label="Desanexar vídeo"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="6" height="4" rx="1" fill="currentColor" stroke="none"/></svg></button>
+              <span class="vsep"></span>
+              <button class="vend" onclick="stopHost(true)" data-label="Encerrar"><svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z" fill="currentColor" stroke="none"/></svg></button>
+            </div>
             <div class="stage-bar">
               <span class="meta" id="host-meta">Sua prévia (só você vê esta tela de controle)</span>
               <span class="spacer"></span>
               <span class="meta" id="audio-label">Áudio</span>
               <span class="meter"><i id="audio-meter"></i></span>
-              <button class="btn-ghost btn-small" onclick="showPickerGuide('swap')">Trocar tela</button>
             </div>
           </div>
         </div>
@@ -752,15 +796,6 @@
           <div class="panel">
             <h3>Assistindo agora</h3>
             <div id="viewer-list"><p class="empty">Ninguém assistindo ainda.</p></div>
-          </div>
-          <div class="panel">
-            <h3>Chat</h3>
-            <div class="chat-log" id="host-chat"></div>
-            <div class="chat-row">
-              <input id="host-chat-input" placeholder="Mensagem pra quem assiste..." maxlength="300"
-                     onkeydown="if(event.key==='Enter')sendHostChat()">
-              <button class="btn-ghost" onclick="sendHostChat()">Enviar</button>
-            </div>
           </div>
         </div>
       </div>
@@ -797,27 +832,21 @@
         <span style="flex:1"></span>
         <button class="btn-red" onclick="leaveAll()">Sair</button>
       </div>
-      <div class="layout">
+      <div class="layout" style="grid-template-columns:1fr">
         <div>
           <div class="stage" id="viewer-stage">
             <video id="viewer-video" autoplay playsinline></video>
+            <div class="vbar">
+              <span class="vlive"><i></i>AO VIVO</span><span class="vsep"></span>
+              <button id="btn-mute" onclick="toggleMute()" data-label="Silenciar"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+              <button onclick="togglePip()" data-label="Desanexar vídeo"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="6" height="4" rx="1" fill="currentColor" stroke="none"/></svg></button>
+              <span class="vsep"></span>
+              <button onclick="goFullscreen()" data-label="Tela cheia"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+              <button class="vend" onclick="leaveAll()" data-label="Sair"><svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z" fill="currentColor" stroke="none"/></svg></button>
+            </div>
             <div class="stage-bar">
               <span class="meta" id="viewer-meta">Conectando vídeo...</span>
               <span class="spacer"></span>
-              <button class="btn-ghost btn-small" onclick="toggleMute()" id="btn-mute">Silenciar</button>
-              <button class="btn-ghost btn-small" onclick="togglePip()">Janela flutuante</button>
-              <button class="btn-ghost btn-small" onclick="goFullscreen()">Tela cheia</button>
-            </div>
-          </div>
-        </div>
-        <div class="side">
-          <div class="panel">
-            <h3>Chat</h3>
-            <div class="chat-log" id="viewer-chat"></div>
-            <div class="chat-row">
-              <input id="viewer-chat-input" placeholder="Mensagem..." maxlength="300"
-                     onkeydown="if(event.key==='Enter')sendViewerChat()">
-              <button class="btn-ghost" onclick="sendViewerChat()">Enviar</button>
             </div>
           </div>
         </div>
@@ -891,7 +920,7 @@ function formatCode(el){
   let v = el.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8);
   el.value = v.length > 4 ? v.slice(0,4) + "-" + v.slice(4) : v;
 }
-function addChat(logId, from, text, me){
+function addChat(logId, from, text, me){ const _el=document.getElementById(arguments[0]); if(!_el) return;
   const log = $(logId);
   const div = document.createElement("div");
   div.className = "msg" + (me ? " me" : "");
@@ -1462,12 +1491,17 @@ function sendViewerChat(){
 function toggleMute(){
   const v = $("viewer-video");
   v.muted = !v.muted;
-  $("btn-mute").textContent = v.muted ? "Ativar som" : "Silenciar";
+  $("btn-mute").innerHTML = v.muted ? '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM16 9l6 6M22 9l-6 6"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>'; $("btn-mute").dataset.label = v.muted ? "Ativar som" : "Silenciar";
 }
 function goFullscreen(){
   const stage = $("viewer-stage");
   if (document.fullscreenElement) document.exitFullscreen();
   else if (stage.requestFullscreen) stage.requestFullscreen();
+}
+function toggleHostPip(){
+  const v = $("host-preview");
+  if (document.pictureInPictureElement) document.exitPictureInPicture();
+  else if (v.requestPictureInPicture) v.requestPictureInPicture().catch(()=> toast("Janela flutuante não disponível aqui."));
 }
 function togglePip(){
   const v = $("viewer-video");

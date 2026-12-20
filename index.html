@@ -687,7 +687,7 @@
 
     <div id="host-setup" class="card" style="max-width:760px;margin:0 auto">
       <h2 style="margin-top:0">Preparar transmissão</h2>
-      <p>Escolha o que você vai transmitir que eu já deixo tudo configurado. Na janela do Chrome, <b>marque a caixinha “Compartilhar áudio”</b> — sem ela, a transmissão sai muda.</p>
+      <p>Escolha e transmita. Na janela do Chrome, <b>marque “Compartilhar áudio”</b>.</p>
       <label>O que você vai transmitir?</label>
       <div class="presets" id="what" style="grid-template-columns:1fr 1fr">
         <button type="button" class="preset sel" data-what="jogo" onclick="pickWhat('jogo',this)">
@@ -699,56 +699,15 @@
           <span>Som só da aba, isolado. Compartilhe a <b>aba</b> do vídeo</span>
         </button>
       </div>
-      <div class="tip" id="what-guide" style="margin-top:12px"><b>Jogo no PC:</b> o navegador só pega o som do jogo instalado capturando o PC inteiro — então, se o Discord estiver aberto no PC, ele vaza junto. Pra não vazar, entra na call pelo <b>celular com fone</b>. E pro <b>mouse aparecer</b>, coloca o jogo em <b>janela sem bordas</b> (borderless): em tela cheia exclusiva o jogo esconde o cursor e a captura não tem o que mostrar.</div>
-      <label>Modo de transmissão</label>
-      <div class="presets" id="presets">
-        <button type="button" class="preset sel" data-preset="jogo" onclick="pickPreset('jogo',this)">
-          <span class="tag">PRA JOGO</span><b>Modo Jogo</b>
-          <span>1080p · 60fps, mouse sempre visível e tela inteira já sugerida</span>
-        </button>
-        <button type="button" class="preset" data-preset="padrao" onclick="pickPreset('padrao',this)">
-          <span class="tag">RECOMENDADO</span><b>Padrão</b>
-          <span>1080p · 30fps, nítido pra tela, vídeo e trabalho</span>
-        </button>
-        <button type="button" class="preset" data-preset="leve" onclick="pickPreset('leve',this)">
-          <span class="tag">INTERNET FRACA</span><b>Leve</b>
-          <span>720p · 30fps, gasta menos upload e dados</span>
-        </button>
-      </div>
-      <label>Opções</label>
+      <input type="checkbox" id="opt-cursor" checked style="display:none">
       <div class="toggles">
-        <label class="toggle" style="margin:0;text-transform:none;letter-spacing:0">
-          <span class="txt"><b>Mouse sempre visível</b><span>Quem assiste vê seu cursor o tempo todo</span></span>
-          <input type="checkbox" id="opt-cursor" checked><span class="switch"></span>
-        </label>
         <label class="toggle" style="margin:0;text-transform:none;letter-spacing:0">
           <span class="txt"><b>Aceitar automático</b><span>Quem tem o código entra direto, sem você aprovar um por um</span></span>
           <input type="checkbox" id="opt-auto-accept" onchange="setAutoAccept(this.checked)"><span class="switch"></span>
         </label>
       </div>
-      <label>Áudio da transmissão (sempre ligado)</label>
-      <div class="presets" id="audio-modes" style="grid-template-columns:1fr 1fr">
-        <button type="button" class="preset" data-audio="isolado" onclick="pickAudio('isolado',this)">
-          <span class="tag">SEM DISCORD</span><b>Só o compartilhado</b>
-          <span>Só o som da <b>aba</b> compartilhada (série/vídeo). Jogo instalado sai <b>mudo</b> neste modo</span>
-        </button>
-        <button type="button" class="preset sel" data-audio="pc" onclick="pickAudio('pc',this)">
-          <span class="tag">VAZA TUDO</span><b>PC inteiro</b>
-          <span>É o modo que faz o <b>som do jogo instalado</b> sair. Discord aberto no PC vaza junto</span>
-        </button>
-      </div>
-      <details class="guide">
-        <summary>Jogo com som, sem vazar o Discord — jeitos simples</summary>
-        <div class="body">
-          <b>1. Discord no celular (mais simples, zero instalação):</b> entra na call pelo celular com fone e transmite o PC no modo <b>PC inteiro</b>. O Discord nem passa pelo PC, então só sai o jogo.<br><br>
-          <b>2. Discord em outra saída:</b> se seu monitor/TV tem som ou você tem outro fone/caixinha, coloca a saída do Discord nela (Discord → Configurações → Voz e Vídeo → Dispositivo de saída). O jogo fica no fone principal e a transmissão só pega ele.<br><br>
-          <b>3. Jogo no navegador:</b> compartilhando a <b>aba</b> no modo <b>Só o compartilhado</b>, o áudio já vem isolado, sem fazer nada.<br><br>
-          O Chrome não isola o som de jogo instalado no PC: janela vem muda e tela inteira pega tudo junto. Sem um dos jeitos acima, ou sai mudo ou vaza o Discord.
-        </div>
-      </details>
       <div class="toggles" style="display:none">
       </div>
-      <div class="tip">Mouse sumiu ou tela preta no jogo? Coloque em <b>janela sem bordas</b> (borderless): em tela cheia exclusiva o próprio jogo esconde o cursor.</div>
       <div style="height:20px"></div>
       <button class="btn-main" id="btn-start-host" onclick="showPickerGuide()">Escolher tela e transmitir</button>
     </div>
@@ -958,15 +917,8 @@ let preset = "jogo";
 let audioMode = "pc";
 function pickWhat(what, el){
   document.querySelectorAll("#what .preset").forEach(p => p.classList.toggle("sel", p === el));
-  if (what === "jogo"){
-    pickPreset("jogo", document.querySelector('[data-preset="jogo"]'));
-    pickAudio("pc", document.querySelector('[data-audio="pc"]'));
-    $("what-guide").innerHTML = "<b>Jogo no PC:</b> o navegador só pega o som do jogo instalado capturando o PC inteiro — então, se o Discord estiver aberto no PC, ele vaza junto. Pra não vazar, entra na call pelo <b>celular com fone</b>. E pro <b>mouse aparecer</b>, coloca o jogo em <b>janela sem bordas</b> (borderless): em tela cheia exclusiva o jogo esconde o cursor e a captura não tem o que mostrar.";
-  } else {
-    pickPreset("padrao", document.querySelector('[data-preset="padrao"]'));
-    pickAudio("isolado", document.querySelector('[data-audio="isolado"]'));
-    $("what-guide").innerHTML = "<b>Série/vídeo na aba:</b> na janela do Chrome, escolha a aba <b>Guias</b>, selecione a aba do vídeo e marque <b>Compartilhar áudio da guia</b>. Sai só o som da série — Discord e o resto do PC ficam fora, sem fazer nada.";
-  }
+  if (what === "jogo"){ preset = "jogo"; audioMode = "pc"; }
+  else { preset = "padrao"; audioMode = "isolado"; }
 }
 function pickAudio(name, el){
   audioMode = name;
@@ -975,7 +927,6 @@ function pickAudio(name, el){
 function pickPreset(name, el){
   preset = name;
   document.querySelectorAll("#presets .preset").forEach(p => p.classList.toggle("sel", p === el));
-  if (name === "jogo"){ $("opt-cursor").checked = true; }
 }
 let guideAction = "start";
 function showPickerGuide(action){

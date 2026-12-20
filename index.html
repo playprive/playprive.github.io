@@ -612,10 +612,13 @@
     padding:0 6px 0 4px;text-shadow:0 1px 6px rgba(0,0,0,.4)}
   .vlive i{width:7px;height:7px;border-radius:50%;background:#ff453a;box-shadow:0 0 10px #ff453a,inset 0 1px 1px rgba(255,255,255,.8)}
 
-  .vbar input.vol{-webkit-appearance:none;appearance:none;width:84px;height:4px;border-radius:99px;
-    background:linear-gradient(90deg,#e3c98f var(--p,100%),rgba(255,255,255,.28) var(--p,100%));outline:none;cursor:pointer}
-  .vbar input.vol::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;
-    background:#fff;border:1px solid rgba(255,255,255,.6);box-shadow:0 2px 8px rgba(0,0,0,.45)}
+  .vbar input.vol{-webkit-appearance:none;appearance:none;width:72px;height:3px;min-height:0;
+    padding:0;margin:0 2px;border:none;border-radius:99px;flex:none;box-shadow:none;
+    background:linear-gradient(90deg,#fff var(--p,100%),rgba(255,255,255,.35) var(--p,100%));outline:none;cursor:pointer}
+  .vbar input.vol:focus{box-shadow:none;border:none}
+  .vbar input.vol::-webkit-slider-runnable-track{height:3px;border-radius:99px;background:transparent}
+  .vbar input.vol::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-4.5px;border-radius:50%;
+    background:#fff;border:none;box-shadow:0 1px 4px rgba(0,0,0,.5)}
 </style>
 </head>
 <body>

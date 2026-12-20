@@ -336,7 +336,7 @@
     <div class="row">
       <button class="ghost" onclick="loadSources()">Atualizar lista</button>
       <button class="main" id="startBtn" disabled onclick="start()">Começar transmissão</button>
-      <span style="flex:1"></span><label class="autoswitch"><input type="checkbox" id="autoAccept" onchange="setAutoAccept(this.checked)"><span class="sw"></span><span class="at">Aceitar automaticamente</span></label>
+      <span style="flex:1"></span><label class="autoswitch" title="Força passar pelo retransmissor: quem assiste não vê teu IP. Pode atrasar um pouco."><input type="checkbox" id="hideIp" onchange="setHideIp(this.checked)"><span class="sw"></span><span class="at">Esconder meu IP</span></label><label class="autoswitch"><input type="checkbox" id="autoAccept" onchange="setAutoAccept(this.checked)"><span class="sw"></span><span class="at">Aceitar automaticamente</span></label>
     </div>
   </section>
 
@@ -408,6 +408,9 @@ const ICE = { iceServers: [
   { urls: "turn:0.peerjs.com:3478", username: "peerjs", credential: "peerjsp" },
   { urls: "turn:eu-0.turn.peerjs.com:3478", username: "peerjs", credential: "peerjsp" }
 ]};
+const ICE_RELAY = { iceServers: ICE.iceServers.filter(s => String(s.urls).startsWith("turn:")), iceTransportPolicy: "relay" };
+let hideIpOn = false;
+function setHideIp(on){ hideIpOn = !!on; const el=$("hideIp"); if(el) el.checked = hideIpOn; }
 const $ = id => document.getElementById(id);
 let selected = null; let lastWindowPid = null; let lastWindowTitle = ""; // {kind:'window'|'screen', sourceId, pid, title}
 let host = null;     // {peer, code, stream, viewers:Map}
@@ -558,7 +561,7 @@ async function start(){
     let attempts = 0;
     const createPeer = () => {
       const code = makeCode();
-      const peer = new Peer(PREFIX + code.replace("-","").toLowerCase(), { config: ICE });
+      const peer = new Peer(PREFIX + code.replace("-","").toLowerCase(), { config: hideIpOn ? ICE_RELAY : ICE });
       const h = { peer, code, stream, viewers: new Map(), banned: new Set(),
         videoTrack: stream.getVideoTracks()[0], audioTrack, muted: false, autoAccept: autoAcceptOn };
       host = h;

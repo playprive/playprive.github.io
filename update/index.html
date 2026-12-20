@@ -218,6 +218,27 @@
   .vbar input.vol::-webkit-slider-runnable-track{height:3px;border-radius:99px;background:transparent}
   .vbar input.vol::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-4.5px;border-radius:50%;
     background:#fff;border:none;box-shadow:0 1px 4px rgba(0,0,0,.5)}
+
+  /* MODO CINEMA (assistir) */
+  #ambient{display:none}
+  body.cinemode{background:#000}
+  body.cinemode header,body.cinemode .tabs,body.cinemode #watch>h2,body.cinemode #watch>.sub,
+  body.cinemode #log,body.cinemode footer,body.cinemode .doacao{display:none!important}
+  body.cinemode .wrap{max-width:none;padding:0;height:100vh}
+  body.cinemode #watch{height:100vh}
+  body.cinemode #watchLive{height:100vh;position:relative;justify-content:center;padding:54px 3vw 26px}
+  body.cinemode #ambient{display:block;position:absolute;inset:0;width:100%;height:100%;
+    filter:blur(70px) saturate(1.5);opacity:.55;pointer-events:none}
+  .cinetop{display:flex;align-items:center;gap:18px}
+  .cinebrand{display:none;font-weight:800;letter-spacing:.22em;font-size:13px}
+  .cinebrand b{color:var(--gold)}
+  body.cinemode .cinetop{position:absolute;top:0;left:0;right:0;padding:16px 26px;z-index:5;
+    background:linear-gradient(180deg,rgba(0,0,0,.75),transparent)}
+  body.cinemode .cinebrand{display:block}
+  body.cinemode #watchStatus{margin:0;color:#cfd8e6}
+  body.cinemode #watchLive .vwrap{position:relative;z-index:2;width:min(100%,calc((100vh - 110px)*16/9));
+    margin:0 auto;border-radius:10px;box-shadow:0 30px 90px rgba(0,0,0,.85),0 0 0 1px rgba(201,168,106,.25)}
+  body.cinemode #watchLive .vwrap video{max-height:calc(100vh - 110px);width:100%;object-fit:contain;background:#000}
 </style>
 </head>
 <body>
@@ -259,7 +280,8 @@
       </div>
     </div>
     <div id="watchLive" class="hidden">
-      <p class="sub" id="watchStatus">Conectando…</p>
+      <canvas id="ambient"></canvas>
+      <div class="cinetop"><span class="cinebrand">TELA <b>PRIVE</b> · CINEMA</span><p class="sub" id="watchStatus">Conectando…</p></div>
       <div class="vwrap">
         <video id="watchVideo" autoplay playsinline></video>
         <div class="vbar">
@@ -271,12 +293,6 @@
           <span class="vsep"></span><button onclick="watchFullscreen()" data-label="Tela cheia"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
           <button class="vend" onclick="leaveWatch()" data-label="Sair"><svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z" fill="currentColor" stroke="none"/></svg></button>
         </div>
-      </div>
-      <div id="chatBox"></div>
-      <div class="row" style="margin-top:12px">
-        <input id="chatInput" maxlength="500" placeholder="Mensagem pra galera" style="flex:1"
-          onkeydown="if(event.key==='Enter')sendChat()">
-        <button class="main" onclick="sendChat()">Enviar</button>
       </div>
     </div>
   </section>
@@ -985,9 +1001,9 @@ function joinWatch(){
       $("watchVideo").srcObject = stream;
       $("watchVideo").play().catch(()=>{});
       watchMsg("Assistindo ao vivo.");
-      log("Video conectado.");
+      document.body.classList.add("cinemode"); startAmbient();
     });
-    call.on("iceStateChanged", st => log("Video assistindo: " + st));
+    
     call.on("close", () => {
       if(watch !== w || w.call !== call) return;
       w.call = null;
@@ -1003,7 +1019,7 @@ function joinWatch(){
   });
 }
 function addChat(from, text){
-  const box = $("chatBox"); const div = document.createElement("div");
+  const box = $("chatBox"); if(!box) return; const div = document.createElement("div");
   const b = document.createElement("b"); b.textContent = (from || "Alguém") + ": ";
   div.append(b, document.createTextNode(String(text || "")));
   box.appendChild(div);
@@ -1011,7 +1027,7 @@ function addChat(from, text){
   box.scrollTop = box.scrollHeight;
 }
 function sendChat(){
-  const input = $("chatInput"); const text = input.value.trim();
+  const input = $("chatInput"); if(!input) return; const text = input.value.trim();
   if(!text || !watch || !watch.conn) return;
   try{ watch.conn.send({ type:"chat", text }); }catch(e){}
   addChat(watch.name + " (você)", text); input.value = "";
@@ -1029,6 +1045,18 @@ function watchToggleMute(){
   const v = $("watchVideo"); v.muted = !v.muted;
   $("watchMute").innerHTML = $("watchVideo").muted ? '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM16 9l6 6M22 9l-6 6"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>'; $("watchMute").dataset.label = $("watchVideo").muted ? "Ativar som" : "Silenciar";
 }
+
+let ambientTimer = null;
+function startAmbient(){
+  stopAmbient();
+  const v = $("watchVideo"), c = $("ambient"); if(!v || !c) return;
+  c.width = 48; c.height = 27;
+  const ctx = c.getContext("2d");
+  ambientTimer = setInterval(() => {
+    if(v.readyState >= 2 && !v.paused){ try{ ctx.drawImage(v, 0, 0, 48, 27); }catch(e){} }
+  }, 400);
+}
+function stopAmbient(){ if(ambientTimer){ clearInterval(ambientTimer); ambientTimer = null; } }
 function leaveWatch(){
   if(watch){
     clearInterval(watch.helloTimer);
@@ -1039,7 +1067,8 @@ function leaveWatch(){
     watch = null;
   }
   $("watchVideo").srcObject = null;
-  $("chatBox").innerHTML = "";
+  const cb=$("chatBox"); if(cb) cb.innerHTML="";
+  document.body.classList.remove("cinemode"); stopAmbient();
   $("watchLive").classList.add("hidden"); $("watchForm").classList.remove("hidden");
 }
 </script>

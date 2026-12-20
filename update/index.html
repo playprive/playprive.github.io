@@ -250,6 +250,18 @@
   #viewersBox h3{margin:0 0 8px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#98a2b3}
   #viewers{margin-top:0;max-height:none;overflow:auto;flex:1}
   #viewers .empty{color:var(--muted);font-size:14px}
+
+  /* live preenchendo a janela fixa */
+  body.livemode .wrap{padding:18px 24px 20px}
+  .livegrid{align-items:stretch}
+  .liveleft{display:flex;flex-direction:column;min-height:0}
+  .liveleft .vwrap{flex:none}
+  .liveleft .vwrap video{width:100%;aspect-ratio:16/9;max-height:none;object-fit:contain;background:#000}
+  #viewersBox{flex:1}
+  .livecard{display:flex;flex-direction:column}
+  .livecard .autoswitch{margin-top:auto}
+  .viewer{display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:9px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:var(--panel2)}
 </style>
 </head>
 <body>

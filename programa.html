@@ -87,6 +87,10 @@ details p{color:var(--muted);margin:0 0 16px}
 footer{margin-top:84px;padding-top:26px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;
 display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 @media(max-width:900px){.hero{grid-template-columns:1fr;padding-top:48px}nav .links{display:none}.manifesto{padding:26px}}
+.doacao-topo{position:fixed;top:74px;right:18px;z-index:60;text-align:center;background:rgba(14,18,25,.92);border:1px solid var(--line2);border-radius:14px;padding:8px;backdrop-filter:blur(10px)}
+.doacao-topo img{width:58px;height:58px;border-radius:8px;background:#fff;display:block;transition:width .25s,height .25s}
+.doacao-topo:hover img{width:230px;height:230px}
+.doacao-topo span{display:block;font-size:10px;color:var(--muted);margin-top:5px;letter-spacing:.06em}
 </style>
 </head>
 <body>
@@ -165,17 +169,10 @@ display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
     <details><summary>O Windows avisou que o programa é novo. É vírus?</summary><p>Não. O aviso (SmartScreen) aparece porque o programa ainda não tem assinatura digital paga. Clique em <b>Mais informações → Executar assim mesmo</b>. O código é aberto pra conferir no GitHub.</p></details>
     <details><summary>Quem assiste precisa instalar alguma coisa?</summary><p>Não. Entra pelo link ou QR code, do PC ou do celular, só com o código e a sua aprovação.</p></details>
     <details><summary>Fica alguma gravação da transmissão?</summary><p>Não. O vídeo vai direto de aparelho pra aparelho, criptografado, sem servidor de vídeo no meio. Quem assiste pode gravar a própria tela — isso nenhum programa do mundo impede.</p></details>
-    <details><summary>Por que é grátis?</summary><p>Porque compartilhar a própria tela não deveria depender de permissão. Se quiser apoiar, tem o QR de doação Pix aqui embaixo — qualquer valor.</p></details>
+    <details><summary>Por que é grátis?</summary><p>Porque compartilhar a própria tela não deveria depender de permissão. Se quiser apoiar, tem o QR de doação Pix no topo da página — qualquer valor.</p></details>
   </section>
 
-  <section>
-    <div class="doacao">
-      <img src="doacao-qr.png" alt="QR code Pix para doar qualquer valor">
-      <div><span class="eyebrow">Apoie o projeto</span>
-      <h2>Curtiu? <span class="gold">Doe qualquer valor</span></h2>
-      <p>Gratuito e sem anúncios. Se ele te devolveu o que Brasília desligou, <b>aponte a câmera e doe o valor que quiser</b> pelo Pix. Passe o mouse por cima pra ampliar.</p></div>
-    </div>
-  </section>
+
 
   <footer><span>TELA PRIVE · playprive · sua tela, só pra quem você chama</span><span>© 2026 ALISSONJM · Todos os direitos reservados</span></footer>
 </div>

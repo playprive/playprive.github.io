@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TELA PRIVE para Windows — Janja, deixa eu te explicar</title>
+<meta name="description" content="O governo brasileiro vem tentando censurar a internet. O TELA PRIVE é a resposta: sua tela, só pra quem você chama. Sem conta, sem servidor de vídeo, sem ninguém no meio.">
+<style>
+  :root{--bg:#07090d;--panel:#0e1219;--panel2:#131926;--line:#1f2735;--gold:#c9a86a;--gold2:#e3c98f;--text:#e8ecf3;--muted:#9aa7ba}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(900px 480px at 85% -10%,rgba(201,168,106,.10),transparent 60%),radial-gradient(700px 500px at -10% 110%,rgba(56,89,199,.12),transparent 60%),var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,"Segoe UI",Roboto,sans-serif;line-height:1.6}
+  .wrap{max-width:920px;margin:0 auto;padding:28px 22px 64px}
+  .brand{font-size:15px;font-weight:800;letter-spacing:.22em;text-transform:uppercase}
+  .brand b{color:var(--gold)}
+  .brand a{color:var(--text);text-decoration:none}
+  h1{font-size:clamp(30px,5.5vw,52px);line-height:1.12;letter-spacing:-.02em;margin:44px 0 14px}
+  h1 .gold{color:var(--gold2)}
+  .lead{font-size:18px;color:var(--muted);max-width:680px;margin:0 0 30px}
+  .lead b{color:var(--text)}
+  .cta{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
+  .btn{display:inline-block;background:linear-gradient(160deg,#d8bc82,#b8934f);color:#171207;font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:14px;padding:15px 26px;border-radius:10px;text-decoration:none}
+  .btn:hover{filter:brightness(1.07)}
+  .btn-ghost{display:inline-block;border:1px solid var(--line);color:var(--text);font-weight:700;font-size:14px;padding:14px 22px;border-radius:10px;text-decoration:none;background:var(--panel)}
+  .small{font-size:13px;color:var(--muted)}
+  section{margin-top:52px}
+  h2{font-size:26px;letter-spacing:-.01em;margin:0 0 12px}
+  h2 .gold{color:var(--gold2)}
+  p{color:var(--muted);max-width:720px}
+  p b,li b{color:var(--text)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin-top:20px}
+  .card{background:linear-gradient(165deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:22px}
+  .card h3{margin:0 0 8px;font-size:16px}
+  .card p{margin:0;font-size:14.5px}
+  ol{color:var(--muted);max-width:720px;padding-left:22px}
+  ol li{margin:8px 0}
+  .manifesto{border:1px solid rgba(201,168,106,.45);border-radius:16px;padding:26px;background:linear-gradient(165deg,rgba(201,168,106,.08),var(--panel))}
+  .manifesto p{font-size:16.5px}
+  .doacao{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+  .doacao img{width:150px;height:150px;border-radius:12px;background:#fff;transition:width .25s ease,height .25s ease}
+  .doacao img:hover{width:280px;height:280px}
+  footer{margin-top:64px;padding-top:22px;border-top:1px solid var(--line);color:var(--muted);font-size:13px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><a href="./">TELA <b>PRIVE</b></a></div>
+
+  <h1>Janja, deixa eu te explicar: <span class="gold">minha tela é minha.</span></h1>
+  <p class="lead">O governo brasileiro vem tentando censurar a internet — regular, vigiar, decidir o que pode e o que não pode circular. O <b>TELA PRIVE</b> nasceu da resposta mais simples possível: <b>compartilhar a tela só com quem eu chamo</b>, direto do meu PC pra pessoa, sem plataforma no meio decidindo por mim.</p>
+
+  <div class="cta">
+    <a class="btn" href="https://github.com/playprive/playprive.github.io/releases/download/v1.0/TELA-PRIVE-Windows.zip">Baixar o programa (Windows)</a>
+    <a class="btn-ghost" href="./">Usar pelo navegador, sem baixar</a>
+  </div>
+  <p class="small">Grátis pra baixar e usar · Sem conta e sem cadastro · Quem assiste não precisa instalar nada, entra pelo link ou QR code</p>
+
+  <section class="manifesto">
+    <h2>Por que esse programa <span class="gold">existe</span></h2>
+    <p>Porque assistir a um jogo com um amigo, ver uma série com a galera ou mostrar a tela pra alguém de confiança <b>não deveria passar por um servidor de uma big tech</b>, nem virar dado, nem depender de regra de plataforma que muda amanhã.</p>
+    <p>No TELA PRIVE não tem feed, não tem algoritmo, não tem "conteúdo removido". Tem um <b>código secreto que muda a cada transmissão</b> e a <b>sua aprovação</b> pra cada pessoa que entra. Encerrou, acabou: o código morre e nada ficou gravado em lugar nenhum.</p>
+    <p>É tecnologia simples a favor de uma ideia antiga: <b>liberdade de se reunir com quem você quer, sem pedir licença</b>.</p>
+  </section>
+
+  <section>
+    <h2>O que o programa faz que o navegador <span class="gold">não faz</span></h2>
+    <div class="grid">
+      <div class="card"><h3>Áudio só do jogo</h3><p>O programa captura só o som do processo que você escolheu. A call do Discord, a música e as notificações <b>não vazam</b> pra quem assiste.</p></div>
+      <div class="card"><h3>Sem janela de escolha</h3><p>Você escolhe a janela do jogo numa lista com miniaturas, dentro do programa. Sem picker do navegador e sem aquela barrinha de "está compartilhando".</p></div>
+      <div class="card"><h3>Controle total</h3><p>Trocar de tela sem desligar, mutar, kickar quem entrou, aceitar automaticamente quem tem o código e delay baixo pra gameplay.</p></div>
+      <div class="card"><h3>Direto e criptografado</h3><p>O vídeo vai do seu PC direto pra pessoa, criptografado. Nenhum servidor de vídeo no caminho e <b>nada fica gravado</b>.</p></div>
+      <div class="card"><h3>Até 1080p 60fps</h3><p>Qualidade de verdade pra gameplay, com ajuste automático conforme a conexão de quem assiste.</p></div>
+      <div class="card"><h3>Quem assiste não instala</h3><p>Seu amigo entra pelo link ou QR code, do PC ou do celular. O programa é só pra quem transmite.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Como usar</h2>
+    <ol>
+      <li>Baixe o pacote, extraia a pasta <b>TELA-PRIVE</b> e abra o <b>TELA-PRIVE.exe</b>. Não precisa instalar.</li>
+      <li>Se o Windows avisar que o programa é novo (SmartScreen), clique em <b>Mais informações → Executar assim mesmo</b>. É porque o programa ainda não tem assinatura digital paga — o código é aberto pra conferir no GitHub.</li>
+      <li>Escolha a janela do jogo (dica: jogo em <b>janela sem bordas</b> funciona melhor) e clique em <b>Começar transmissão</b>.</li>
+      <li>Mande o convite ou o QR code pra galera. Aprove quem entrar. Pronto.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Curtiu? <span class="gold">Doe qualquer valor</span></h2>
+    <div class="doacao">
+      <img src="doacao-qr.png" alt="QR code Pix para doar qualquer valor">
+      <p>O TELA PRIVE é gratuito e sem anúncios. Se ele te salvou de uma plataforma, de uma call vazada ou de uma censura qualquer, <b>aponte a câmera e doe o valor que quiser</b> pelo Pix. Passa o mouse por cima pra ampliar.</p>
+    </div>
+  </section>
+
+  <footer>TELA PRIVE · playprive · sua tela, só pra quem você chama<br>© 2026 ALISSONJM · Todos os direitos reservados</footer>
+</div>
+</body>
+</html>

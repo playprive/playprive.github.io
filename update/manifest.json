@@ -1,0 +1,9 @@
+{
+  "version": 3,
+  "files": {
+    "index.html": "674df8b47c8c57383be5c222e52d6180bde70ca99684a7641e73e319aac43cc6",
+    "main.js": "1cde3eca9c9e375c41ee4bc61230b082f7cd2af7f172575895b751b11429ea5b",
+    "preload.js": "5baa2e2c56aba6b6b1f66dcf428a56c63d77a792526c87045b5e372d48be0fbf"
+  },
+  "signature": "7i7ZYB96fYHgyxu+EB5wlPVx3oovhjTQiiTrtwUYTbR01erD4i0E6RUeLKjZJ/uf+TyYTA3pxqk+/Kk2X1ZiCw=="
+}

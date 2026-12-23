@@ -790,7 +790,7 @@
     <div id="viewer-wait" class="card status-big" aria-live="polite" style="display:none;max-width:560px">
       <div class="spinner" id="wait-spinner"></div>
       <h2 id="wait-title">Conectando...</h2>
-      <p id="wait-text">Aguarde um instante.</p>
+      <p id="wait-text">Aguarde um instante.</p><p id="wait-diag" style="font-size:12px;opacity:.65;word-break:break-word"></p>
       <button class="btn-ghost" onclick="leaveAll()">Cancelar</button>
     </div>
 
@@ -1537,6 +1537,7 @@ function goViewer(){
   const saved = localStorage.getItem("tela-privada-nome");
   if (saved) $("viewer-name").value = saved;
 }
+function diag(msg){ const el=$("wait-diag"); if(el) el.textContent = (el.textContent ? el.textContent + " · " : "") + msg; }
 function waitScreen(title, text, spinning){
   $("viewer-form").style.display = "none";
   $("viewer-live").style.display = "none";
@@ -1583,7 +1584,7 @@ async function connectViewer(){
         let recalls = 0;
         const askRecall = ()=>{
           if (!viewer || viewer.state !== "approved") return;
-          if (recalls < 3){ recalls++; try{ viewer.conn.send({type:"recall"}); }catch(e){}
+          if (recalls < 3){ recalls++; diag("sem vídeo, rechamando " + recalls); try{ viewer.conn.send({type:"recall"}); }catch(e){}
             viewer.streamTimer = setTimeout(askRecall, 12000); }
           else waitScreen("O vídeo não chegou", "A rede de um dos lados bloqueou a conexão. Tente no Wi-Fi dos dois lados ou peça pra quem transmite reiniciar a transmissão.", false);
         };
@@ -1617,6 +1618,9 @@ async function connectViewer(){
     }
     if (viewer.call && viewer.call !== call){ try{viewer.call.close();}catch(e){} }
     viewer.call = call;
+    diag("chamada recebida");
+    call.on("iceStateChanged", st => diag("rede: " + st));
+    call.on("error", e => diag("erro: " + (e && e.type || e)));
     call.answer();
     try{ call.peerConnection.getReceivers().forEach(r => {
       if ("jitterBufferTarget" in r) r.jitterBufferTarget = 0;

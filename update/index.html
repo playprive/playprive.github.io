@@ -411,6 +411,27 @@ const ICE = { iceServers: [
 const ICE_RELAY = { iceServers: ICE.iceServers.filter(s => String(s.urls).startsWith("turn:")), iceTransportPolicy: "relay" };
 let hideIpOn = false; // botao removido a pedido do dono
 function setHideIp(on){ hideIpOn = !!on; const el=$("hideIp"); if(el) el.checked = hideIpOn; }
+
+let iceCache = null;
+async function iceConfig(){
+  if (iceCache && Date.now() - iceCache.at < 12*3600e3) return iceCache.cfg;
+  const servers = ICE.iceServers.slice();
+  try {
+    const username = Math.floor(Date.now()/1000 + 86400) + ":tela-prive";
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode("openrelayprojectsecret"), {name:"HMAC",hash:"SHA-1"}, false, ["sign"]);
+    const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(username));
+    const credential = btoa(String.fromCharCode(...new Uint8Array(sig)));
+    servers.push(
+      { urls: "turn:staticauth.openrelay.metered.ca:80", username, credential },
+      { urls: "turn:staticauth.openrelay.metered.ca:443", username, credential },
+      { urls: "turn:staticauth.openrelay.metered.ca:443?transport=tcp", username, credential },
+      { urls: "turns:staticauth.openrelay.metered.ca:443?transport=tcp", username, credential }
+    );
+  } catch(e){}
+  const cfg = { iceServers: servers };
+  iceCache = { at: Date.now(), cfg };
+  return cfg;
+}
 const $ = id => document.getElementById(id);
 let selected = null; let lastWindowPid = null; let lastWindowTitle = ""; // {kind:'window'|'screen', sourceId, pid, title}
 let host = null;     // {peer, code, stream, viewers:Map}
@@ -559,9 +580,9 @@ async function start(){
     const stream = new MediaStream([videoStream.getVideoTracks()[0], audioTrack]);
     stream.getVideoTracks()[0].contentHint = "motion";
     let attempts = 0;
-    const createPeer = () => {
+    const createPeer = async () => {
       const code = makeCode();
-      const peer = new Peer(PREFIX + code.replace("-","").toLowerCase(), { config: hideIpOn ? ICE_RELAY : ICE });
+      const peer = new Peer(PREFIX + code.replace("-","").toLowerCase(), { config: await iceConfig() });
       const h = { peer, code, stream, viewers: new Map(), banned: new Set(),
         videoTrack: stream.getVideoTracks()[0], audioTrack, muted: false, autoAccept: autoAcceptOn };
       host = h;
@@ -991,7 +1012,7 @@ function showTab(which){
 }
 function watchMsg(text){ $("watchStatus").textContent = text; }
 let watchSeq = 0;
-function joinWatch(){
+async function joinWatch(){
   if(watch) return; // trava anti clique-duplo
   const name = $("watchName").value.trim().slice(0,30);
   const code = $("watchCode").value.replace("-","").trim().toUpperCase();
@@ -1002,7 +1023,7 @@ function joinWatch(){
   watchMsg("Conectando… procurando a transmissão com esse código.");
   const hostId = PREFIX + code.toLowerCase();
   const seq = ++watchSeq;
-  const peer = new Peer({ config: ICE });
+  const peer = new Peer({ config: await iceConfig() });
   watch = { peer, conn:null, call:null, name, state:"connecting", helloTimer:null, hostId, seq };
   const w = watch;
   w.timeoutTimer = setTimeout(() => {

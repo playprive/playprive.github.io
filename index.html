@@ -857,9 +857,6 @@ const ICE = { iceServers: [
   { urls: "stun:stun.l.google.com:19302" },
   { urls: "stun:stun1.l.google.com:19302" },
   { urls: "stun:stun2.l.google.com:19302" },
-  { urls: "turn:openrelay.metered.ca:80", username: "openrelayproject", credential: "openrelayproject" },
-  { urls: "turn:openrelay.metered.ca:443", username: "openrelayproject", credential: "openrelayproject" },
-  { urls: "turn:openrelay.metered.ca:443?transport=tcp", username: "openrelayproject", credential: "openrelayproject" },
   { urls: "turn:0.peerjs.com:3478", username: "peerjs", credential: "peerjsp" },
   { urls: "turn:eu-0.turn.peerjs.com:3478", username: "peerjs", credential: "peerjsp" }
 ]};
@@ -1276,8 +1273,13 @@ function onViewerRequest(conn){
       broadcast({ type:"chat", from:entry.name, text }, conn.peer);
     }
   });
-  conn.on("close", ()=> removeViewer(conn.peer));
-  conn.on("error", ()=> removeViewer(conn.peer));
+  const dropConn = ()=>{
+    if (entry.status === "watching"){
+      setTimeout(()=>{ if (host && host.viewers.get(conn.peer) === entry && !entry.callConnected) removeViewer(conn.peer); }, 15000);
+    } else removeViewer(conn.peer);
+  };
+  conn.on("close", dropConn);
+  conn.on("error", dropConn);
   renderHostLists();
 }
 
@@ -1356,11 +1358,11 @@ function placeCall(peerId, entry){
   };
   // Rechamada se o vídeo não fechar em 9s (até 4 tentativas no total).
   clearTimeout(entry.retryTimer);
-  entry.retryTimer = setTimeout(()=>{ if (!connected) retryOrFail(); }, 9000);
+  entry.retryTimer = setTimeout(()=>{ if (!connected) retryOrFail(); }, 25000);
   call.on("iceStateChanged", state => {
     if (entry.call !== call) return;
     if (state === "connected" || state === "completed"){
-      connected = true;
+      connected = true; entry.callConnected = true;
       entry.callAttempts = 0;
       clearTimeout(entry.retryTimer); entry.retryTimer = null;
     } else if (state === "failed"){
@@ -1579,11 +1581,14 @@ async function connectViewer(){
         viewer.state = "waiting";
         waitScreen("Pedido enviado", "Aguardando quem transmite aprovar sua entrada. Fique nesta tela.", true);
       } else if (data.type === "approved"){
+        if (viewer.state === "approved" || viewer.state === "watching") return;
         viewer.state = "approved";
+        if (viewer.pendingCall){ const pc = viewer.pendingCall; viewer.pendingCall = null; answerCall(pc); }
         waitScreen("Aprovado!", "Conectando o vídeo...", true);
         let recalls = 0;
         const askRecall = ()=>{
           if (!viewer || viewer.state !== "approved") return;
+          if (viewer.call){ viewer.streamTimer = setTimeout(askRecall, 12000); return; }
           if (recalls < 3){ recalls++; diag("sem vídeo, rechamando " + recalls); try{ viewer.conn.send({type:"recall"}); }catch(e){}
             viewer.streamTimer = setTimeout(askRecall, 12000); }
           else waitScreen("O vídeo não chegou", "A rede de um dos lados bloqueou a conexão. Tente no Wi-Fi dos dois lados ou peça pra quem transmite reiniciar a transmissão.", false);
@@ -1610,12 +1615,7 @@ async function connectViewer(){
       }
     });
   });
-  peer.on("call", call => {
-    const expectedHost = PREFIX + code.toLowerCase();
-    if (!viewer || call.peer !== expectedHost ||
-        (viewer.state !== "approved" && viewer.state !== "watching")){
-      try{call.close();}catch(e){} return;
-    }
+  const answerCall = call => {
     if (viewer.call && viewer.call !== call){ try{viewer.call.close();}catch(e){} }
     viewer.call = call;
     diag("chamada recebida");
@@ -1655,6 +1655,14 @@ async function connectViewer(){
         cleanupViewer(false);
       }
     });
+  };
+  peer.on("call", call => {
+    const expectedHost = PREFIX + code.toLowerCase();
+    if (!viewer || call.peer !== expectedHost){ try{call.close();}catch(e){} return; }
+    if (viewer.state !== "approved" && viewer.state !== "watching"){
+      viewer.pendingCall = call; diag("chamada guardada, aguardando aprovação"); return;
+    }
+    answerCall(call);
   });
   peer.on("error", err => {
     if (!viewer || viewer.peer !== peer) return;

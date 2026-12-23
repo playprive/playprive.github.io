@@ -863,6 +863,27 @@ const ICE = { iceServers: [
   { urls: "turn:0.peerjs.com:3478", username: "peerjs", credential: "peerjsp" },
   { urls: "turn:eu-0.turn.peerjs.com:3478", username: "peerjs", credential: "peerjsp" }
 ]};
+
+let iceCache = null;
+async function iceConfig(){
+  if (iceCache && Date.now() - iceCache.at < 12*3600e3) return iceCache.cfg;
+  const servers = ICE.iceServers.slice();
+  try {
+    const username = Math.floor(Date.now()/1000 + 86400) + ":tela-prive";
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode("openrelayprojectsecret"), {name:"HMAC",hash:"SHA-1"}, false, ["sign"]);
+    const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(username));
+    const credential = btoa(String.fromCharCode(...new Uint8Array(sig)));
+    servers.push(
+      { urls: "turn:staticauth.openrelay.metered.ca:80", username, credential },
+      { urls: "turn:staticauth.openrelay.metered.ca:443", username, credential },
+      { urls: "turn:staticauth.openrelay.metered.ca:443?transport=tcp", username, credential },
+      { urls: "turns:staticauth.openrelay.metered.ca:443?transport=tcp", username, credential }
+    );
+  } catch(e){}
+  const cfg = { iceServers: servers };
+  iceCache = { at: Date.now(), cfg };
+  return cfg;
+}
 const $ = id => document.getElementById(id);
 let toastTimer = null;
 function toast(msg){
@@ -1148,9 +1169,9 @@ async function swapCapture(){
     if (host) host.swapping = false;
   }
 }
-function openHostPeer(tries){
+async function openHostPeer(tries){
   if (!host) return;
-  const peer = new Peer(PREFIX + host.code.replace("-","").toLowerCase(), { config: ICE });
+  const peer = new Peer(PREFIX + host.code.replace("-","").toLowerCase(), { config: await iceConfig() });
   host.peer = peer;
   peer.on("open", ()=>{ if (host && host.peer === peer) $("host-code").textContent = host.code; });
   setTimeout(()=>{
@@ -1244,6 +1265,8 @@ function onViewerRequest(conn){
           toast(entry.name + " quer assistir. Aprove ou recuse na lista.");
         }
       }
+    } else if (data.type === "recall" && entry.status === "watching"){
+      entry.callAttempts = 0; placeCall(conn.peer, entry);
     } else if (data.type === "chat" && entry.status === "watching"){
       const now = Date.now();
       if (now - entry.lastChatAt < 1000) return; // rate-limit 1/s por peer
@@ -1532,10 +1555,10 @@ function joinViewer(){
   viewer = { peer:null, conn:null, call:null, name, code, retries:0, state:"connecting", startedAt:0, timer:null, streamTimer:null };
   connectViewer();
 }
-function connectViewer(){
+async function connectViewer(){
   const name = viewer.name, code = viewer.code;
   const suffix = Array.from(crypto.getRandomValues(new Uint8Array(10)), b => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
-  const peer = new Peer(PREFIX + "v-" + suffix, { config: ICE });
+  const peer = new Peer(PREFIX + "v-" + suffix, { config: await iceConfig() });
   viewer.peer = peer;
   peer.on("open", ()=>{
     if (!viewer || viewer.peer !== peer) return;
@@ -1557,10 +1580,14 @@ function connectViewer(){
       } else if (data.type === "approved"){
         viewer.state = "approved";
         waitScreen("Aprovado!", "Conectando o vídeo...", true);
-        viewer.streamTimer = setTimeout(()=>{
-          if (viewer && viewer.state === "approved")
-            waitScreen("O vídeo não chegou", "A conexão direta foi bloqueada pela rede (comum em internet móvel). Tente no Wi-Fi ou peça pra quem transmite reiniciar a transmissão.", false);
-        }, 20000);
+        let recalls = 0;
+        const askRecall = ()=>{
+          if (!viewer || viewer.state !== "approved") return;
+          if (recalls < 3){ recalls++; try{ viewer.conn.send({type:"recall"}); }catch(e){}
+            viewer.streamTimer = setTimeout(askRecall, 12000); }
+          else waitScreen("O vídeo não chegou", "A rede de um dos lados bloqueou a conexão. Tente no Wi-Fi dos dois lados ou peça pra quem transmite reiniciar a transmissão.", false);
+        };
+        viewer.streamTimer = setTimeout(askRecall, 12000);
       } else if (data.type === "denied"){
         waitScreen("Entrada recusada", "Quem está transmitindo não aprovou seu pedido.", false);
         cleanupViewer(false);

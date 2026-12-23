@@ -659,6 +659,13 @@ function onViewer(h, conn){
       try{ conn.send({ type: "waiting" }); }catch(e){}
       renderViewers();
       if(h.autoAccept && entry.status === "pending") approve(conn.peer);
+    } else if(data.type === "recall" && entry.status === "watching"){
+      const now = Date.now();
+      if(now - (entry.lastRecall || 0) < 5000) return;
+      entry.lastRecall = now;
+      log("Espectador " + entry.name + " pediu rechamada do video.");
+      clearTimeout(entry.retryTimer);
+      callViewer(entry, 1);
     } else if(data.type === "chat" && entry.status === "watching"){
       const now = Date.now();
       if(now - entry.lastChat < 1000) return; // no maximo 1 mensagem por segundo
@@ -1045,7 +1052,20 @@ async function joinWatch(){
     conn.on("data", data => {
       if(!data || watch !== w) return;
       if(data.type === "waiting"){ if(w.state === "connecting") w.state = "waiting"; watchMsg("Pedido enviado. Esperando a aprovação de quem transmite…"); }
-      else if(data.type === "approved"){ w.state = "approved"; watchMsg("Aprovado! Conectando o vídeo…"); }
+      else if(data.type === "approved"){
+        if(w.state === "approved" || w.state === "watching") return;
+        w.state = "approved"; watchMsg("Aprovado! Conectando o vídeo…");
+        if(w.pendingCall){ const pc = w.pendingCall; w.pendingCall = null; answerWatchCall(pc); }
+        let recalls = 0;
+        const askRecall = () => {
+          if(watch !== w || w.state !== "approved") return;
+          if(w.call){ w.streamTimer = setTimeout(askRecall, 12000); return; }
+          if(recalls < 3){ recalls++; try{ w.conn.send({ type:"recall" }); }catch(e){}
+            w.streamTimer = setTimeout(askRecall, 12000); }
+          else watchMsg("O vídeo não chegou. A rede de um dos lados bloqueou a conexão — tenta no Wi-Fi dos dois lados.");
+        };
+        w.streamTimer = setTimeout(askRecall, 12000);
+      }
       else if(data.type === "denied"){ watchMsg("Entrada recusada ou transmissão lotada."); sairDepois(); }
       else if(data.type === "ended"){ watchMsg("A transmissão foi encerrada."); sairDepois(); }
       else if(data.type === "kicked"){ watchMsg("Você foi removido da transmissão."); sairDepois(); }
@@ -1053,12 +1073,7 @@ async function joinWatch(){
     });
     conn.on("close", () => { if(watch === w && w.state === "watching") watchMsg("Conexão encerrada."); });
   });
-  peer.on("call", call => {
-    // so atende a chamada do host esperado, e so depois de aprovado
-    if(watch !== w || call.peer !== hostId || (w.state !== "approved" && w.state !== "watching")){
-      try{ call.close(); }catch(e){}
-      return;
-    }
+  const answerWatchCall = call => {
     if(w.call && w.call !== call){ try{ w.call.close(); }catch(e){} }
     w.call = call; call.answer();
     try{ call.peerConnection.getReceivers().forEach(r => {
@@ -1067,6 +1082,7 @@ async function joinWatch(){
     }); }catch(e){}
     call.on("stream", stream => {
       if(watch !== w) return;
+      clearTimeout(w.streamTimer);
       w.state = "watching";
       clearTimeout(w.timeoutTimer);
       $("watchVideo").srcObject = stream;
@@ -1080,6 +1096,15 @@ async function joinWatch(){
       w.call = null;
       if(w.state === "watching"){ w.state = "approved"; watchMsg("Vídeo encerrado. Esperando reconectar…"); }
     });
+  };
+  peer.on("call", call => {
+    // so atende a chamada do host esperado; se chegar antes do aprovado, guarda em vez de recusar
+    if(watch !== w || call.peer !== hostId){
+      try{ call.close(); }catch(e){}
+      return;
+    }
+    if(w.state !== "approved" && w.state !== "watching"){ w.pendingCall = call; return; }
+    answerWatchCall(call);
   });
   peer.on("error", e => {
     log("Peer assistir: " + e.type + " " + e.message);
@@ -1132,6 +1157,8 @@ function leaveWatch(){
   if(watch){
     clearInterval(watch.helloTimer);
     clearTimeout(watch.timeoutTimer);
+    clearTimeout(watch.streamTimer);
+    try{ if(watch.pendingCall) watch.pendingCall.close(); }catch(e){}
     try{ if(watch.call) watch.call.close(); }catch(e){}
     try{ if(watch.conn) watch.conn.close(); }catch(e){}
     try{ watch.peer.destroy(); }catch(e){}

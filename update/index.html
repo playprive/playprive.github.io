@@ -272,6 +272,29 @@
   .livestats span{color:var(--muted);font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:700}
   .livestats b{font-size:15px}
 
+
+  /* janela da camera (segunda track): canto, borda dourada, clique amplia, arrastar troca o canto */
+  video.camwin{position:absolute;width:24%!important;height:auto!important;aspect-ratio:16/9;object-fit:cover;z-index:2;
+    border:2px solid rgba(201,168,106,.95);border-radius:12px;background:#000;
+    box-shadow:0 10px 28px rgba(0,0,0,.55);cursor:grab;touch-action:none}
+  .camwin:active{cursor:grabbing}
+  .camwin.br{right:2.2%;bottom:2.2%} .camwin.bl{left:2.2%;bottom:2.2%}
+  .camwin.tr{right:2.2%;top:2.2%} .camwin.tl{left:2.2%;top:2.2%}
+  video.camwin.big{inset:0;width:100%!important;height:100%!important;aspect-ratio:auto;object-fit:contain;
+    border:0;border-radius:0;cursor:zoom-out}
+  .camwin.hidden{display:none}
+  #preview.cam-on{cursor:grab}
+  /* camera do celular sobre a tela (webcam) */
+  #camPanel{margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);text-align:center}
+  #camPanel.hidden{display:none}
+  #camPanel .camhint{color:var(--muted);font-size:12.5px;line-height:1.45}
+  #camCode{font-size:30px;font-weight:800;letter-spacing:.18em;color:var(--gold2);margin:8px 0 2px;font-family:ui-monospace,Consolas,monospace}
+  #camStatus{color:var(--muted);font-size:12.5px;margin-top:6px}
+  #camStatus.on{color:var(--gold2);font-weight:700}
+  #camOptions{display:flex;gap:10px;margin-top:10px}
+  #camOptions.hidden{display:none}
+  #camOptions button{flex:1;height:44px}
+  .livecard .row button{width:100%}
   /* visual v16: topo unico, abas compactas, grade mais limpa */
   body:not(.livemode):not(.cinemode) header{justify-content:flex-start;gap:28px;height:68px;padding:0 210px 14px 0;
     border-bottom:1px solid var(--line);flex:none}
@@ -340,6 +363,7 @@
       <div class="cinetop"><span class="cinebrand">TELA <b>PRIVE</b> · CINEMA</span><p class="sub" id="watchStatus">Conectando…</p></div>
       <div class="vwrap">
         <video id="watchVideo" autoplay playsinline></video>
+        <video id="watchCam" class="camwin br hidden" autoplay muted playsinline title="Câmera de quem transmite — clique pra ampliar, arraste pra trocar o canto"></video>
         <div class="vbar">
           <span class="livebadge"><i></i>AO VIVO</span>
           <span class="vsep"></span>
@@ -390,13 +414,26 @@
       <div class="card livecard">
         <div style="color:#98a2b3;font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:700">Código da sessão</div>
         <div class="code" id="code">----</div>
-        <div style="text-align:center;margin:14px 0 4px">
+        <div id="qrBox" style="text-align:center;margin:14px 0 4px">
           <div id="qr" style="background:#fff;padding:9px;border-radius:12px;width:148px;height:148px;margin:0 auto"></div>
           <div style="color:#98a2b3;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;margin-top:8px;font-weight:700">Aponta a câmera pra assistir</div>
         </div>
         <div class="row" style="flex-direction:column;align-items:stretch;gap:10px;margin-top:16px">
           <button class="main" onclick="copyInvite()">Copiar convite (link + código)</button>
+          <button class="ghost" id="camBtn" onclick="togglePhoneCam()">Adicionar câmera</button>
         </div>
+        <div id="camOptions" class="hidden">
+          <button class="ghost" onclick="addPcWebcam()">Webcam do PC</button>
+          <button class="ghost" onclick="addPhoneCam()">Câmera do celular</button>
+        </div>
+        <div id="camPanel" class="hidden">
+          <div class="camhint">No app do celular: <b>Transmitir &gt; Câmera &gt; Usar como webcam no PC</b> e digita este código:</div>
+          <div id="camCode">----</div>
+          <div id="camStatus">Gerando código…</div>
+        </div>
+        <video id="phoneCamVideo" autoplay muted playsinline style="display:none"></video>
+        <video id="screenSrcVideo" autoplay muted playsinline style="display:none"></video>
+        <canvas id="compCanvas" style="display:none"></canvas>
 <div class="livestats">
           <div><span>Tempo ao vivo</span><b id="liveTimer">00:00</b></div>
           <div><span>Assistindo</span><b id="liveCount">0</b></div>
@@ -780,8 +817,9 @@ function watchStats(e){
         else if(perda < 0.01 && (!rtt || rtt < 0.12)) novo = Math.min(6000000, Math.round(e.bitrate * 1.15));
         if(novo !== e.bitrate){
           e.bitrate = novo;
-          e.call.peerConnection.getSenders().forEach(sd => {
-            if(sd.track && sd.track.kind === "video"){
+          const sdTela = e.call.peerConnection.getSenders().find(sd => sd.track && sd.track.kind === "video");
+          [sdTela].forEach(sd => {
+            if(sd && sd.track && sd.track.kind === "video"){
               const p = sd.getParameters();
               if(p.encodings && p.encodings[0]){ p.encodings[0].maxBitrate = novo; sd.setParameters(p).catch(()=>{}); }
             }
@@ -797,17 +835,19 @@ function watchStats(e){
 function callViewer(e, attempt){
   if(!host || host.viewers.get(e.conn.peer) !== e || e.status !== "watching") return;
   try{ if(e.call) e.call.close(); }catch{}
-  e.call = host.peer.call(e.conn.peer, host.stream, { sdpTransform: preferH264 });
+  e.call = host.peer.call(e.conn.peer, outStream(), { sdpTransform: preferH264 });
   try{
     const pc = e.call.peerConnection;
+    let videoSenderIdx = 0;
     pc.getSenders().forEach(sd => {
       if(!sd.track) return;
       const p = sd.getParameters();
       p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}];
       if(sd.track.kind === "video"){
+        const isCam = videoSenderIdx++ > 0; // 1a = tela, 2a = camera
         p.degradationPreference = "maintain-framerate";
-        p.encodings[0].maxBitrate = e.bitrate || 5000000;
-        p.encodings[0].maxFramerate = 60;
+        p.encodings[0].maxBitrate = isCam ? 1500000 : (e.bitrate || 5000000);
+        p.encodings[0].maxFramerate = isCam ? 30 : 60;
         p.encodings[0].networkPriority = "high";
       } else {
         p.encodings[0].maxBitrate = 128000;
@@ -948,7 +988,11 @@ async function switchTo(item){
     host.videoTrack = nova; adotada = true;
     nova.addEventListener("ended", stopAll);
     antiga.stop();
-    $("preview").srcObject = host.stream;
+    if(phoneCam && phoneCam.compTrack){
+      // previa composta segue; so muda a fonte da tela no canvas
+      phoneCam.screenVideo.srcObject = new MediaStream([nova]);
+      phoneCam.screenVideo.play().catch(()=>{});
+    } else $("preview").srcObject = host.stream;
     if(item.pid){
       await window.prive.stopAudio();
       if(workletNode) workletNode.port.postMessage("clear");
@@ -976,6 +1020,299 @@ function drawQr(code){
     if(svg){ svg.setAttribute("width","130"); svg.setAttribute("height","130"); }
   }catch(e){ log("QR falhou: " + e.message); }
 }
+
+// ---------- camera do celular sobre a tela (webcam) ----------
+// O celular conecta num segundo Peer (tela-privada-cam-v1-<codigo>) e manda so
+// o video da camera. Aqui o video dele e composto sobre a tela num canvas e o
+// canvas vira a track enviada aos espectadores. Audio segue so o do jogo.
+let phoneCam = null;
+function outVideoTrack(){ return host.videoTrack; }
+// Pra rede vao DUAS tracks de video: tela + camera (cada espectador amplia a
+// camera na tela dele). O composto em canvas e so pra previa de quem transmite.
+function outStream(){
+  const tracks = [host.videoTrack];
+  if(phoneCam && phoneCam.connected && phoneCam.camTrack) tracks.push(phoneCam.camTrack);
+  tracks.push(host.audioTrack);
+  return new MediaStream(tracks);
+}
+function recallViewersForCam(){
+  if(!host) return;
+  host.viewers.forEach(e => {
+    if(e.status !== "watching") return;
+    try{ e.conn.send({ type: "cam", on: !!(phoneCam && phoneCam.connected) }); }catch(err){}
+    clearTimeout(e.retryTimer);
+    e.retryTimer = setTimeout(() => callViewer(e, 1), 150);
+  });
+}
+function camUi(state, code, status){
+  const btn = $("camBtn"), panel = $("camPanel");
+  if(!btn || !panel) return;
+  if(state === "off"){
+    btn.textContent = "Adicionar câmera";
+    panel.classList.add("hidden");
+    const opts = $("camOptions"); if(opts) opts.classList.add("hidden");
+    const qb = $("qrBox"); if(qb) qb.style.display = "";
+    $("camCode").textContent = "----";
+    $("camStatus").textContent = "";
+    $("camStatus").classList.remove("on");
+  } else {
+    btn.textContent = "Remover câmera";
+    panel.classList.remove("hidden");
+    const qb = $("qrBox"); if(qb) qb.style.display = "none";
+    if(code) $("camCode").textContent = code;
+    if(status !== undefined) $("camStatus").textContent = status;
+    $("camStatus").classList.toggle("on", state === "on");
+  }
+}
+function togglePhoneCam(){
+  if(!host) return;
+  if(phoneCam){ stopPhoneCam(true); log("Camera removida. Voltou pra tela pura."); }
+  else $("camOptions").classList.toggle("hidden");
+}
+function addPhoneCam(){
+  $("camOptions").classList.add("hidden");
+  if(phoneCam) stopPhoneCam(true);
+  startPhoneCamPairing();
+}
+async function addPcWebcam(){
+  $("camOptions").classList.add("hidden");
+  if(!host) return;
+  if(phoneCam) stopPhoneCam(true);
+  let stream = null;
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } },
+      audio: false // microfone nunca entra: audio segue so o do jogo
+    });
+  }catch(e){
+    const msg = (e && (e.name === "NotAllowedError" || e.name === "SecurityError"))
+      ? "Permissao da webcam negada. Libera a camera pro TELA PRIVE e tenta de novo."
+      : (e && e.name === "NotFoundError")
+        ? "Nenhuma webcam encontrada neste PC."
+        : "Nao consegui abrir a webcam: " + (e && e.message ? e.message : e);
+    log(msg);
+    camUi("waiting", null, msg);
+    $("camCode").textContent = "----";
+    setTimeout(() => { if(!phoneCam) camUi("off"); }, 6000);
+    return;
+  }
+  if(!host){ stream.getTracks().forEach(t => t.stop()); return; }
+  const cam = { kind: "pc", code: null, peer: null, conn: null, call: null, peerId: null,
+    localStream: stream, compTrack: null, compStream: null, raf: 0, connected: false, graceTimer: null,
+    screenVideo: $("screenSrcVideo"), phoneVideo: $("phoneCamVideo"), canvas: $("compCanvas") };
+  phoneCam = cam;
+  startComposite(stream, "Webcam do PC no ar, no canto da tela.");
+}
+async function startPhoneCamPairing(attempt){
+  if(!host || phoneCam) return;
+  attempt = attempt || 0;
+  const code = makeCode();
+  const cam = { code, peer: null, conn: null, call: null, peerId: null,
+    compTrack: null, compStream: null, raf: 0, connected: false, graceTimer: null,
+    screenVideo: $("screenSrcVideo"), phoneVideo: $("phoneCamVideo"), canvas: $("compCanvas") };
+  phoneCam = cam;
+  camUi("waiting", code, "Aguardando o celular conectar…");
+  let peer;
+  try{ peer = new Peer("tela-privada-cam-v1-" + code.replace("-","").toLowerCase(), { config: await iceConfig() }); }
+  catch(e){ log("Camera do celular: nao abriu o pareamento: " + e.message); stopPhoneCam(false); return; }
+  if(phoneCam !== cam){ try{ peer.destroy(); }catch(e){} return; }
+  cam.peer = peer;
+  peer.on("open", () => { if(phoneCam === cam) log("Pareamento da camera do celular aberto. Codigo " + code); });
+  peer.on("connection", conn => {
+    if(phoneCam !== cam || !host) { try{ conn.close(); }catch(e){} return; }
+    if(cam.peerId && cam.peerId !== conn.peer){ try{ conn.close(); }catch(e){} return; } // so 1 celular
+    cam.peerId = conn.peer; cam.conn = conn;
+    conn.on("data", data => {
+      if(phoneCam !== cam || !data) return;
+      if(data.type === "hello"){
+        try{ conn.send({ type: "approved" }); }catch(e){}
+        camUi("waiting", code, "Celular conectado. Abrindo a câmera…");
+        log("Celular pareado, aguardando o video da camera.");
+      }
+    });
+    conn.on("close", () => { if(phoneCam === cam && cam.connected) phoneCamDropped("O celular desconectou."); });
+    conn.on("error", () => { if(phoneCam === cam && cam.connected) phoneCamDropped("A conexao com o celular caiu."); });
+  });
+  peer.on("call", call => {
+    if(phoneCam !== cam || !host){ try{ call.close(); }catch(e){} return; }
+    if(cam.peerId && cam.peerId !== call.peer){ try{ call.close(); }catch(e){} return; }
+    cam.peerId = call.peer;
+    if(cam.call){ try{ cam.call.close(); }catch(e){} }
+    cam.call = call;
+    call.answer(); // sem stream de volta: so recebemos a camera
+    call.on("stream", stream => { if(phoneCam === cam) startComposite(stream); });
+    call.on("iceStateChanged", st => {
+      if(phoneCam !== cam) return;
+      if(st === "connected" || st === "completed"){
+        clearTimeout(cam.graceTimer); cam.graceTimer = null;
+      } else if((st === "disconnected" || st === "failed") && cam.connected && !cam.graceTimer){
+        cam.graceTimer = setTimeout(() => {
+          if(phoneCam === cam) phoneCamDropped("A camera do celular caiu.");
+        }, 5000); // carencia: soluco nao derruba a janela
+      }
+    });
+    call.on("close", () => { if(phoneCam === cam && cam.connected) phoneCamDropped("O celular encerrou a camera."); });
+    call.on("error", err => log("Camera do celular: " + err.message));
+  });
+  peer.on("disconnected", () => { if(phoneCam === cam && !peer.destroyed) peer.reconnect(); });
+  peer.on("error", e => {
+    if(phoneCam !== cam) return;
+    if(e.type === "unavailable-id" && attempt < 3){
+      log("Codigo de pareamento em uso, gerando outro...");
+      try{ peer.destroy(); }catch(err){}
+      phoneCam = null;
+      startPhoneCamPairing(attempt + 1);
+      return;
+    }
+    log("Camera do celular: " + e.type + " " + e.message);
+    if(!cam.connected) camUi("waiting", code, "Erro de conexao. Tenta remover e adicionar de novo.");
+  });
+}
+function phoneCamDropped(msg){
+  log(msg + " Voltou pra tela pura.");
+  stopPhoneCam(true);
+}
+async function replaceOutTrack(track){
+  if(!host) return;
+  const trocas = [];
+  host.viewers.forEach(e => {
+    try{
+      const sd = e.call && e.call.peerConnection.getSenders().find(x => x.track && x.track.kind === "video");
+      if(sd) trocas.push(sd.replaceTrack(track));
+    }catch(err){}
+  });
+  const resultados = await Promise.allSettled(trocas);
+  const falhas = resultados.filter(r => r.status === "rejected").length;
+  if(falhas) log("Aviso: a troca de video falhou pra " + falhas + " espectador(es).");
+}
+function startComposite(phoneStream, onLabel){
+  const cam = phoneCam;
+  if(!cam || !host) return;
+  const phoneTrack = phoneStream.getVideoTracks()[0];
+  if(!phoneTrack){ log("A camera nao mandou video."); return; }
+  phoneTrack.addEventListener("ended", () => { if(phoneCam === cam && cam.connected) phoneCamDropped("A camera parou."); });
+  cam.camTrack = phoneTrack;
+  cam.corner = cam.corner || "br";
+  cam.big = false;
+  cam.phoneVideo.srcObject = new MediaStream([phoneTrack]); // audio do celular nunca entra
+  cam.phoneVideo.play().catch(()=>{});
+  cam.screenVideo.srcObject = new MediaStream([host.videoTrack]);
+  cam.screenVideo.play().catch(()=>{});
+  sizeCompCanvas(cam);
+  if(!cam.compTrack){
+    cam.compStream = cam.canvas.captureStream(60);
+    cam.compTrack = cam.compStream.getVideoTracks()[0];
+    cam.compTrack.contentHint = "motion";
+  }
+  drawComposite(cam);
+  cam.connected = true;
+  $("preview").srcObject = new MediaStream([cam.compTrack, host.audioTrack]);
+  $("preview").classList.add("cam-on");
+  recallViewersForCam(); // espectadores recebem tela + camera (2 tracks)
+  camUi("on", cam.code, onLabel || "Câmera do celular no ar, no canto da tela.");
+  if(cam.kind === "pc") $("camCode").textContent = "WEBCAM";
+  log("Camera entrou na transmissao (janela no canto). Clique na previa amplia, arrastar troca o canto. Audio segue so o do jogo.");
+}
+function sizeCompCanvas(cam){
+  if(!host) return;
+  const st = host.videoTrack.getSettings ? host.videoTrack.getSettings() : {};
+  let w = st.width || cam.screenVideo.videoWidth || 1920;
+  let h = st.height || cam.screenVideo.videoHeight || 1080;
+  const scale = Math.min(1, 1920 / w, 1080 / h);
+  w = Math.max(320, Math.round(w * scale)) & ~1;
+  h = Math.max(180, Math.round(h * scale)) & ~1;
+  if(cam.canvas.width !== w || cam.canvas.height !== h){
+    cam.canvas.width = w; cam.canvas.height = h;
+  }
+}
+function drawComposite(cam){
+  cancelAnimationFrame(cam.raf);
+  const ctx = cam.canvas.getContext("2d");
+  let frame = 0;
+  const draw = () => {
+    if(phoneCam !== cam) return;
+    cam.raf = requestAnimationFrame(draw);
+    if(++frame % 30 === 0) sizeCompCanvas(cam); // tela trocou de tamanho
+    const W = cam.canvas.width, H = cam.canvas.height;
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+    const sv = cam.screenVideo;
+    const pv = cam.phoneVideo;
+    if(cam.big && pv.readyState >= 2 && pv.videoWidth){
+      // previa ampliada: so a camera (cover), tela some
+      const sAsp = pv.videoWidth / pv.videoHeight, dAsp = W / H;
+      let sw = pv.videoWidth, sh = pv.videoHeight, sx = 0, sy = 0;
+      if(sAsp > dAsp){ sw = Math.round(sh * dAsp); sx = Math.round((pv.videoWidth - sw) / 2); }
+      else { sh = Math.round(sw / dAsp); sy = Math.round((pv.videoHeight - sh) / 2); }
+      ctx.drawImage(pv, sx, sy, sw, sh, 0, 0, W, H);
+      return;
+    }
+    if(sv.readyState >= 2 && sv.videoWidth) ctx.drawImage(sv, 0, 0, W, H);
+    if(pv.readyState >= 2 && pv.videoWidth){
+      const pw = Math.round(W * 0.24);
+      const ph = Math.round(pw * pv.videoHeight / pv.videoWidth);
+      const m = Math.round(W * 0.022);
+      const corner = cam.corner || "br";
+      const x = corner.endsWith("l") ? m : W - pw - m;
+      const y = corner.startsWith("t") ? m : H - ph - m;
+      const r = Math.max(10, Math.round(pw * 0.045));
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = Math.round(W * 0.012); ctx.shadowOffsetY = 4;
+      roundRectPath(ctx, x, y, pw, ph, r);
+      ctx.fillStyle = "#000"; ctx.fill();
+      ctx.restore();
+      ctx.save();
+      roundRectPath(ctx, x, y, pw, ph, r);
+      ctx.clip();
+      // cover: preenche a janela sem deformar
+      const sAsp = pv.videoWidth / pv.videoHeight, dAsp = pw / ph;
+      let sw = pv.videoWidth, sh = pv.videoHeight, sx = 0, sy = 0;
+      if(sAsp > dAsp){ sw = Math.round(sh * dAsp); sx = Math.round((pv.videoWidth - sw) / 2); }
+      else { sh = Math.round(sw / dAsp); sy = Math.round((pv.videoHeight - sh) / 2); }
+      ctx.drawImage(pv, sx, sy, sw, sh, x, y, pw, ph);
+      ctx.restore();
+      ctx.save();
+      roundRectPath(ctx, x, y, pw, ph, r);
+      ctx.strokeStyle = "rgba(201,168,106,.95)";
+      ctx.lineWidth = Math.max(2, Math.round(W * 0.0018));
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+  draw();
+}
+function roundRectPath(ctx, x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function stopPhoneCam(restore){
+  const cam = phoneCam;
+  if(!cam){ camUi("off"); return; }
+  phoneCam = null;
+  clearTimeout(cam.graceTimer);
+  cancelAnimationFrame(cam.raf);
+  try{ if(cam.conn) cam.conn.send({ type: "ended" }); }catch(e){}
+  setTimeout(() => {
+    try{ if(cam.call) cam.call.close(); }catch(e){}
+    try{ if(cam.conn) cam.conn.close(); }catch(e){}
+    try{ if(cam.peer) cam.peer.destroy(); }catch(e){}
+  }, 250);
+  if(cam.localStream){ try{ cam.localStream.getTracks().forEach(t => t.stop()); }catch(e){} }
+  try{ cam.phoneVideo.srcObject = null; }catch(e){}
+  try{ cam.screenVideo.srcObject = null; }catch(e){}
+  $("preview").classList.remove("cam-on");
+  if(restore && host && cam.connected){
+    $("preview").srcObject = host.stream;
+    recallViewersForCam(); // volta pra chamada so com a tela
+  }
+  if(cam.compTrack){ try{ cam.compTrack.stop(); }catch(e){} }
+  camUi("off");
+}
+
 function copyInvite(){
   if(!host) return;
   const text = "Assiste minha tela no TELA PRIVE: " + inviteUrl(host.code) + " (codigo " + host.code + ")";
@@ -986,6 +1323,7 @@ function copyInvite(){
 let stopping = false;
 async function stopAll(){
   setWindowLive(false); stopLiveTimer();
+  stopPhoneCam(false);
   if(stopping) return;
   stopping = true;
   try{
@@ -1028,6 +1366,89 @@ function toggleMuteIconReset(){
   $("muteBtn").innerHTML = '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
   $("muteBtn").dataset.label = "Mutar áudio";
 }
+// Previa de quem transmite: clique amplia a camera, arrastar troca o canto.
+(function(){
+  const pv = $("preview");
+  let down = null;
+  pv.addEventListener("pointerdown", e => {
+    if(!phoneCam || !phoneCam.connected) return;
+    down = { x: e.clientX, y: e.clientY, moved: false };
+  });
+  pv.addEventListener("pointermove", e => {
+    if(down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) down.moved = true;
+  });
+  pv.addEventListener("pointerup", e => {
+    if(!down || !phoneCam) { down = null; return; }
+    const wasDrag = down.moved; down = null;
+    if(!wasDrag){ phoneCam.big = !phoneCam.big; return; }
+    const r = pv.getBoundingClientRect();
+    const cx = e.clientX - r.left, cy = e.clientY - r.top;
+    phoneCam.big = false;
+    phoneCam.corner = (cy < r.height/2 ? "t" : "b") + (cx < r.width/2 ? "l" : "r");
+    log("Janela da camera movida pro canto " + phoneCam.corner + " na sua previa.");
+  });
+})();
+
+// Janela da camera: clique amplia/volta; arrastar solta no canto mais perto.
+// A escolha e local: nao muda pra quem transmite nem pros outros espectadores.
+function attachCamWindow(camEl){
+  if(!camEl || camEl.dataset.camwin) return;
+  camEl.dataset.camwin = "1";
+  let down = null;
+  camEl.addEventListener("pointerdown", e => {
+    down = { x: e.clientX, y: e.clientY, moved: false };
+    try{ camEl.setPointerCapture(e.pointerId); }catch(err){}
+  });
+  camEl.addEventListener("pointermove", e => {
+    if(!down || camEl.classList.contains("big")) return;
+    if(Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) down.moved = true;
+    if(down.moved){
+      const stage = camEl.parentElement.getBoundingClientRect();
+      const w = camEl.offsetWidth, h = camEl.offsetHeight;
+      camEl.style.left = Math.min(Math.max(0, e.clientX - stage.left - w/2), stage.width - w) + "px";
+      camEl.style.top = Math.min(Math.max(0, e.clientY - stage.top - h/2), stage.height - h) + "px";
+      camEl.style.right = "auto"; camEl.style.bottom = "auto";
+    }
+  });
+  camEl.addEventListener("pointerup", e => {
+    if(!down) return;
+    const wasDrag = down.moved; down = null;
+    if(!wasDrag){ camEl.classList.toggle("big"); return; }
+    const stage = camEl.parentElement.getBoundingClientRect();
+    const r = camEl.getBoundingClientRect();
+    const cx = r.left + r.width/2 - stage.left, cy = r.top + r.height/2 - stage.top;
+    const corner = (cy < stage.height/2 ? "t" : "b") + (cx < stage.width/2 ? "l" : "r");
+    camEl.classList.remove("tl","tr","bl","br");
+    camEl.classList.add(corner);
+    camEl.style.left = camEl.style.top = camEl.style.right = camEl.style.bottom = "";
+  });
+  camEl.addEventListener("pointercancel", () => { down = null;
+    camEl.style.left = camEl.style.top = camEl.style.right = camEl.style.bottom = ""; });
+}
+// Separa tela (1a track de video) + audio pro video principal e a camera
+// (2a track, quando existe) pra janelinha. Espectador antigo ve so a tela.
+function splitCamStream(stream, mainEl, camEl){
+  const vids = stream.getVideoTracks();
+  const main = new MediaStream();
+  if(vids[0]) main.addTrack(vids[0]);
+  stream.getAudioTracks().forEach(t => main.addTrack(t));
+  mainEl.srcObject = main;
+  if(camEl){
+    attachCamWindow(camEl);
+    if(vids[1]){
+      camEl.srcObject = new MediaStream([vids[1]]);
+      camEl.classList.remove("hidden");
+      camEl.play().catch(()=>{});
+      vids[1].addEventListener("ended", () => {
+        camEl.classList.add("hidden"); camEl.classList.remove("big"); camEl.srcObject = null;
+      });
+    } else {
+      camEl.classList.add("hidden"); camEl.classList.remove("big"); camEl.srcObject = null;
+    }
+  }
+  return main;
+}
+
 // ---------- assistir (mesmo protocolo do site) ----------
 let watch = null; // {peer, conn, call, name, state, helloTimer}
 function showTab(which){
@@ -1111,7 +1532,7 @@ async function joinWatch(){
       clearTimeout(w.streamTimer);
       w.state = "watching";
       clearTimeout(w.timeoutTimer);
-      $("watchVideo").srcObject = stream;
+      splitCamStream(stream, $("watchVideo"), $("watchCam"));
       $("watchVideo").play().catch(()=>{});
       watchMsg("Assistindo ao vivo.");
       document.body.classList.add("cinemode"); startAmbient(); setWindowLive(true);
@@ -1155,8 +1576,9 @@ function sendChat(){
   addChat(watch.name + " (você)", text); input.value = "";
 }
 function watchFullscreen(){
-  const v = $("watchVideo");
-  if(v.requestFullscreen) v.requestFullscreen();
+  const wrap = $("watchVideo").parentElement;
+  if(document.fullscreenElement) document.exitFullscreen();
+  else if(wrap.requestFullscreen) wrap.requestFullscreen().catch(()=>{});
 }
 function watchVolume(el){
   const v = $("watchVideo"); v.volume = el.value / 100; v.muted = el.value == 0;
@@ -1191,6 +1613,7 @@ function leaveWatch(){
     watch = null;
   }
   $("watchVideo").srcObject = null;
+  const wc = $("watchCam"); if(wc){ wc.srcObject = null; wc.classList.add("hidden"); wc.classList.remove("big"); }
   const cb=$("chatBox"); if(cb) cb.innerHTML="";
   document.body.classList.remove("cinemode"); stopAmbient(); setWindowLive(false);
   $("watchLive").classList.add("hidden"); $("watchForm").classList.remove("hidden");

@@ -575,16 +575,6 @@
   }
 
 
-  /* janela da camera (segunda track): canto, borda dourada, clique amplia, arrastar troca o canto */
-  video.camwin{position:absolute;width:24%!important;height:auto!important;aspect-ratio:16/9;object-fit:cover;z-index:2;
-    border:2px solid rgba(201,168,106,.95);border-radius:12px;background:#000;
-    box-shadow:0 10px 28px rgba(0,0,0,.55);cursor:grab;touch-action:none}
-  .camwin:active{cursor:grabbing}
-  .camwin.br{right:2.2%;bottom:2.2%} .camwin.bl{left:2.2%;bottom:2.2%}
-  .camwin.tr{right:2.2%;top:2.2%} .camwin.tl{left:2.2%;top:2.2%}
-  video.camwin.big{inset:0;width:100%!important;height:100%!important;aspect-ratio:auto;object-fit:contain;
-    border:0;border-radius:0;cursor:zoom-out}
-  .camwin.hidden{display:none}
   #viewer-stage{position:relative}
   #viewer-stage{position:relative}
   /* barra liquid glass sobre o video */
@@ -818,7 +808,6 @@
         <div>
           <div class="stage" id="viewer-stage">
             <video id="viewer-video" autoplay playsinline></video>
-            <video id="viewer-cam" class="camwin br hidden" autoplay muted playsinline title="Câmera de quem transmite — clique pra ampliar, arraste pra trocar o canto"></video>
             <div class="vbar">
               <span class="vlive"><i></i>AO VIVO</span><span class="vsep"></span>
               <button id="btn-mute" onclick="toggleMute()" data-label="Silenciar" aria-label="Silenciar"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
@@ -1649,7 +1638,7 @@ async function connectViewer(){
       $("viewer-wait").style.display = "none";
       $("viewer-live").style.display = "block";
       const v = $("viewer-video");
-      splitCamStream(stream, v, $("viewer-cam"));
+      splitCamStream(stream, v);
       v.play().catch(()=>{ v.muted = true;
         $("btn-mute").innerHTML = '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM16 9l6 6M22 9l-6 6"/></svg>';
         $("btn-mute").dataset.label = "Ativar som"; $("btn-mute").setAttribute("aria-label", "Ativar som");
@@ -1697,63 +1686,14 @@ async function connectViewer(){
   });
 }
 
-// Janela da camera: clique amplia/volta; arrastar solta no canto mais perto.
-// A escolha e local: nao muda pra quem transmite nem pros outros espectadores.
-function attachCamWindow(camEl){
-  if(!camEl || camEl.dataset.camwin) return;
-  camEl.dataset.camwin = "1";
-  let down = null;
-  camEl.addEventListener("pointerdown", e => {
-    down = { x: e.clientX, y: e.clientY, moved: false };
-    try{ camEl.setPointerCapture(e.pointerId); }catch(err){}
-  });
-  camEl.addEventListener("pointermove", e => {
-    if(!down || camEl.classList.contains("big")) return;
-    if(Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) down.moved = true;
-    if(down.moved){
-      const stage = camEl.parentElement.getBoundingClientRect();
-      const w = camEl.offsetWidth, h = camEl.offsetHeight;
-      camEl.style.left = Math.min(Math.max(0, e.clientX - stage.left - w/2), stage.width - w) + "px";
-      camEl.style.top = Math.min(Math.max(0, e.clientY - stage.top - h/2), stage.height - h) + "px";
-      camEl.style.right = "auto"; camEl.style.bottom = "auto";
-    }
-  });
-  camEl.addEventListener("pointerup", e => {
-    if(!down) return;
-    const wasDrag = down.moved; down = null;
-    if(!wasDrag){ camEl.classList.toggle("big"); return; }
-    const stage = camEl.parentElement.getBoundingClientRect();
-    const r = camEl.getBoundingClientRect();
-    const cx = r.left + r.width/2 - stage.left, cy = r.top + r.height/2 - stage.top;
-    const corner = (cy < stage.height/2 ? "t" : "b") + (cx < stage.width/2 ? "l" : "r");
-    camEl.classList.remove("tl","tr","bl","br");
-    camEl.classList.add(corner);
-    camEl.style.left = camEl.style.top = camEl.style.right = camEl.style.bottom = "";
-  });
-  camEl.addEventListener("pointercancel", () => { down = null;
-    camEl.style.left = camEl.style.top = camEl.style.right = camEl.style.bottom = ""; });
-}
-// Separa tela (1a track de video) + audio pro video principal e a camera
-// (2a track, quando existe) pra janelinha. Espectador antigo ve so a tela.
-function splitCamStream(stream, mainEl, camEl){
+// Layout e 100% de quem transmite: a camera ja vem composta na track
+// principal. Espectador so assiste (sem ampliar/arrastar/canto).
+function splitCamStream(stream, mainEl){
   const vids = stream.getVideoTracks();
   const main = new MediaStream();
   if(vids[0]) main.addTrack(vids[0]);
   stream.getAudioTracks().forEach(t => main.addTrack(t));
   mainEl.srcObject = main;
-  if(camEl){
-    attachCamWindow(camEl);
-    if(vids[1]){
-      camEl.srcObject = new MediaStream([vids[1]]);
-      camEl.classList.remove("hidden");
-      camEl.play().catch(()=>{});
-      vids[1].addEventListener("ended", () => {
-        camEl.classList.add("hidden"); camEl.classList.remove("big"); camEl.srcObject = null;
-      });
-    } else {
-      camEl.classList.add("hidden"); camEl.classList.remove("big"); camEl.srcObject = null;
-    }
-  }
   return main;
 }
 

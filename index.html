@@ -865,8 +865,8 @@ const ICE = { iceServers: [
 ]};
 
 let iceCache = null;
-async function iceConfig(){
-  if (iceCache && Date.now() - iceCache.at < 12*3600e3) return iceCache.cfg;
+async function iceConfig(relayOnly){
+  if (iceCache && Date.now() - iceCache.at < 12*3600e3) return relayOnly ? { iceServers: iceCache.cfg.iceServers, iceTransportPolicy: "relay" } : iceCache.cfg;
   const servers = ICE.iceServers.slice();
   try {
     const username = Math.floor(Date.now()/1000 + 86400) + ":tela-prive";
@@ -882,7 +882,7 @@ async function iceConfig(){
   } catch(e){}
   const cfg = { iceServers: servers };
   iceCache = { at: Date.now(), cfg };
-  return cfg;
+  return relayOnly ? { iceServers: servers, iceTransportPolicy: "relay" } : cfg;
 }
 const $ = id => document.getElementById(id);
 let toastTimer = null;
@@ -1033,7 +1033,7 @@ async function startHost(){
     toast("Transmissão bloqueada: a captura veio SEM ÁUDIO. Marca a caixinha Compartilhar áudio na janela do Chrome e tenta de novo.");
     return;
   }
-  host = { peer:null, stream, code:makeCode(), viewers:new Map(), startedAt:Date.now(), timer:null, silentAudioTrack:null, banned:new Set(), swapping:false, orphanTracks:[] };
+  host = { peer:null, stream, code:makeCode(), viewers:new Map(), startedAt:Date.now(), timer:null, silentAudioTrack:null, banned:new Set(), tokens:new Map(), swapping:false, orphanTracks:[] };
   $("host-setup").style.display = "none";
   $("host-live").style.display = "block";
   $("host-code").textContent = "····-····";
@@ -1222,6 +1222,7 @@ function countByStatus(status){
   host.viewers.forEach(e => { if (e.status === status) n++; });
   return n;
 }
+function makeToken(){ return Array.from(crypto.getRandomValues(new Uint8Array(18)), b => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join(""); }
 function onViewerRequest(conn){
   if (!host) { try{conn.close();}catch(e){} return; }
   if (host.banned.has(conn.peer)){
@@ -1230,7 +1231,7 @@ function onViewerRequest(conn){
     return;
   }
   if (host.viewers.has(conn.peer)) return;
-  if (countByStatus("pending") >= MAX_PENDING){
+  if (countByStatus("pending") >= MAX_PENDING + 4){
     try { conn.send({ type:"denied" }); } catch(e){}
     setTimeout(()=>{ try{conn.close();}catch(e){} }, 300);
     return;
@@ -1247,7 +1248,33 @@ function onViewerRequest(conn){
   conn.on("data", data => {
     if (!host || host.viewers.get(conn.peer) !== entry || !data) return;
     if (data.type === "hello"){
-      if (entry.status === "watching") return; // hello atrasado não derruba quem assiste
+      // Reconexão com token válido: substitui a entrada antiga, auto-aprova.
+      if (data.token && host.tokens.has(data.token) && entry.status !== "watching"){
+        const oldId = host.tokens.get(data.token);
+        const old = host.viewers.get(oldId);
+        if ((!old || old !== entry) && !(old && old.kicked)){
+          entry.name = old ? old.name : (String(data.name || "Alguém").slice(0,40) || "Alguém"); entry.token = data.token; entry.gotHello = true;
+          clearTimeout(entry.expireTimer); entry.expireTimer = null;
+          if (old){ host.viewers.delete(oldId); clearEntryTimers(old);
+            try { if (old.call) old.call.close(); } catch(e){}
+            try { old.conn.close(); } catch(e){} }
+          host.tokens.set(data.token, conn.peer);
+          entry.status = "pending";
+          approveViewer(conn.peer);
+          renderHostLists();
+          return;
+        }
+      }
+      if (entry.status === "watching"){
+        // approved pode ter se perdido: reenvia com o token até o vídeo fechar.
+        if (!entry.callConnected) try { conn.send({ type:"approved", token: entry.token }); } catch(e){}
+        return;
+      }
+      if (!data.token && countByStatus("pending") > MAX_PENDING){
+        try { conn.send({ type:"denied" }); } catch(e){}
+        setTimeout(()=> removeViewer(conn.peer), 300);
+        return;
+      }
       entry.name = String(data.name || "Alguém").slice(0,40) || "Alguém";
       entry.gotHello = true;
       clearTimeout(entry.expireTimer); entry.expireTimer = null;
@@ -1392,7 +1419,8 @@ function approveViewer(peerId){
   }
   entry.status = "watching";
   clearTimeout(entry.expireTimer); entry.expireTimer = null;
-  try { entry.conn.send({ type:"approved" }); } catch(e){}
+  if (!entry.token){ entry.token = makeToken(); host.tokens.set(entry.token, peerId); }
+  try { entry.conn.send({ type:"approved", token: entry.token }); } catch(e){}
   entry.callAttempts = 0;
   // Espera o "approved" chegar antes da chamada de vídeo.
   entry.retryTimer = setTimeout(()=> placeCall(peerId, entry), 400);
@@ -1408,6 +1436,8 @@ function kickViewer(peerId){
   if (!host) return;
   const entry = host.viewers.get(peerId); if (!entry) return;
   host.banned.add(peerId); // banido nesta sessão: não volta
+  entry.kicked = true;
+  if (entry.token) host.tokens.delete(entry.token);
   try { entry.conn.send({ type:"kicked" }); } catch(e){}
   entry.kickTimer = setTimeout(()=> removeViewer(peerId), 300);
   toast(entry.name + " foi removido da transmissão.");
@@ -1558,45 +1588,72 @@ function joinViewer(){
   if (code.length !== 8){ toast("O código tem 8 caracteres, tipo K7QX-9M2P."); $("code-input").focus(); return; }
   localStorage.setItem("tela-privada-nome", name);
   waitScreen("Conectando...", "Procurando a transmissão com esse código.", true);
-  viewer = { peer:null, conn:null, call:null, name, code, retries:0, state:"connecting", startedAt:0, timer:null, streamTimer:null };
+  $("wait-diag").textContent = "";
+  viewer = { peer:null, conn:null, call:null, name, code, retries:0, state:"connecting", startedAt:0, timer:null, streamTimer:null, token:null, relayCycles:0 };
+  diag("procurando transmissão");
   connectViewer();
 }
-async function connectViewer(){
+function relayReconnectViewer(){
+  if (!viewer) return;
+  if (viewer.relayCycles >= 2){
+    diag("relay também não fechou");
+    waitScreen("Sua rede bloqueou a conexão", "Não consegui conectar nem pelo servidor de reserva. Tenta trocar de rede/Wi-Fi e entrar de novo.", false);
+    return;
+  }
+  viewer.relayCycles++;
+  diag("tentando de novo via relay (" + viewer.relayCycles + " de 2)");
+  waitScreen("Tentando de novo...", "Sua rede não deixou conectar direto. Tentando pelo servidor de reserva, sem precisar aprovar de novo.", true);
+  const v = viewer;
+  clearInterval(v.helloTimer); clearTimeout(v.streamTimer);
+  try { if (v.call) v.call.close(); } catch(e){}
+  try { if (v.conn) v.conn.close(); } catch(e){}
+  try { if (v.peer) v.peer.destroy(); } catch(e){}
+  v.call = null; v.conn = null; v.peer = null; v.pendingCall = null; v.state = "connecting";
+  setTimeout(()=>{ if (viewer === v) connectViewer(true); }, 600);
+}
+async function connectViewer(relayOnly){
   const name = viewer.name, code = viewer.code;
   const suffix = Array.from(crypto.getRandomValues(new Uint8Array(10)), b => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join("");
-  const peer = new Peer(PREFIX + "v-" + suffix, { config: await iceConfig() });
+  const peer = new Peer(PREFIX + "v-" + suffix, { config: await iceConfig(relayOnly) });
+  if (relayOnly) diag("tentando via servidor de reserva (relay)");
   viewer.peer = peer;
   peer.on("open", ()=>{
     if (!viewer || viewer.peer !== peer) return;
     const conn = peer.connect(PREFIX + code.toLowerCase(), { reliable:true });
     viewer.conn = conn;
     conn.on("open", ()=>{
-      conn.send({ type:"hello", name });
+      diag("pedido enviado");
+      const hello = () => { try{ conn.send({ type:"hello", name, token: viewer.token || undefined }); }catch(e){} };
+      hello();
       clearInterval(viewer.helloTimer);
       viewer.helloTimer = setInterval(()=>{
-        if (!viewer || viewer.state !== "connecting"){ clearInterval(viewer && viewer.helloTimer); return; }
-        try{ conn.send({ type:"hello", name }); }catch(e){}
+        if (!viewer || viewer.state === "watching"){ clearInterval(viewer && viewer.helloTimer); return; }
+        hello();
       }, 3000);
     });
     conn.on("data", data => {
       if (!viewer || !data) return;
       if (data.type === "waiting"){
+        if (viewer.state !== "waiting") diag("aguardando aprovação");
         viewer.state = "waiting";
         waitScreen("Pedido enviado", "Aguardando quem transmite aprovar sua entrada. Fique nesta tela.", true);
       } else if (data.type === "approved"){
+        if (data.token) viewer.token = data.token;
         if (viewer.state === "approved" || viewer.state === "watching") return;
         viewer.state = "approved";
+        diag("aprovado");
         if (viewer.pendingCall){ const pc = viewer.pendingCall; viewer.pendingCall = null; answerCall(pc); }
         waitScreen("Aprovado!", "Conectando o vídeo...", true);
-        let recalls = 0;
-        const askRecall = ()=>{
+        clearTimeout(viewer.streamTimer);
+        viewer.streamTimer = setTimeout(()=>{
           if (!viewer || viewer.state !== "approved") return;
-          if (viewer.call){ viewer.streamTimer = setTimeout(askRecall, 12000); return; }
-          if (recalls < 3){ recalls++; diag("sem vídeo, rechamando " + recalls); try{ viewer.conn.send({type:"recall"}); }catch(e){}
-            viewer.streamTimer = setTimeout(askRecall, 12000); }
-          else waitScreen("O vídeo não chegou", "A rede de um dos lados bloqueou a conexão. Tente no Wi-Fi dos dois lados ou peça pra quem transmite reiniciar a transmissão.", false);
-        };
-        viewer.streamTimer = setTimeout(askRecall, 12000);
+          diag("sem vídeo em 12s, rechamando");
+          try{ viewer.conn.send({type:"recall"}); }catch(e){}
+          viewer.streamTimer = setTimeout(()=>{
+            if (!viewer || viewer.state !== "approved") return;
+            relayReconnectViewer();
+          }, 13000);
+        }, 12000);
       } else if (data.type === "denied"){
         waitScreen("Entrada recusada", "Quem está transmitindo não aprovou seu pedido.", false);
         cleanupViewer(false);
@@ -1634,6 +1691,7 @@ async function connectViewer(){
       clearTimeout(viewer.streamTimer);
       viewer.retries = 0;
       viewer.state = "watching";
+      diag("vídeo conectado");
       viewer.startedAt = Date.now();
       $("viewer-wait").style.display = "none";
       $("viewer-live").style.display = "block";

@@ -273,24 +273,23 @@
   .livestats b{font-size:15px}
 
 
-  /* janela da camera (segunda track): canto, borda dourada, clique amplia, arrastar troca o canto */
-  video.camwin{position:absolute;width:24%!important;height:auto!important;aspect-ratio:16/9;object-fit:cover;z-index:2;
-    border:2px solid rgba(201,168,106,.95);border-radius:12px;background:#000;
-    box-shadow:0 10px 28px rgba(0,0,0,.55);cursor:grab;touch-action:none}
-  .camwin:active{cursor:grabbing}
-  .camwin.br{right:2.2%;bottom:2.2%} .camwin.bl{left:2.2%;bottom:2.2%}
-  .camwin.tr{right:2.2%;top:2.2%} .camwin.tl{left:2.2%;top:2.2%}
-  video.camwin.big{inset:0;width:100%!important;height:100%!important;aspect-ratio:auto;object-fit:contain;
-    border:0;border-radius:0;cursor:zoom-out}
-  .camwin.hidden{display:none}
   #preview.cam-on{cursor:grab}
   /* camera do celular sobre a tela (webcam) */
   #camPanel{margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);text-align:center}
   #camPanel.hidden{display:none}
   #camPanel .camhint{color:var(--muted);font-size:12.5px;line-height:1.45}
-  #camCode{font-size:30px;font-weight:800;letter-spacing:.18em;color:var(--gold2);margin:8px 0 2px;font-family:ui-monospace,Consolas,monospace}
+  #camQrBox{margin:10px auto 2px}
+  #camQr{background:#fff;padding:9px;border-radius:12px;width:164px;height:164px;margin:0 auto}
+  #camQr svg{display:block}
+  #camCode{font-size:24px;font-weight:800;letter-spacing:.18em;color:var(--gold2);margin:8px 0 2px;font-family:ui-monospace,Consolas,monospace}
   #camStatus{color:var(--muted);font-size:12.5px;margin-top:6px}
   #camStatus.on{color:var(--gold2);font-weight:700}
+  #camCorners{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+  #camCorners.hidden{display:none}
+  #camCorners button{height:40px;font-size:17px;padding:0}
+  #camOnlyBtn.on{border-color:var(--gold);color:var(--gold2);background:rgba(201,168,106,.14)}
+  #camCorners button.on{border-color:var(--gold);color:var(--gold2);background:rgba(201,168,106,.14)}
+  #camCornerHint{color:var(--muted);font-size:12px;margin-top:8px}
   #camOptions{display:flex;gap:10px;margin-top:10px}
   #camOptions.hidden{display:none}
   #camOptions button{flex:1;height:44px}
@@ -363,7 +362,6 @@
       <div class="cinetop"><span class="cinebrand">TELA <b>PRIVE</b> · CINEMA</span><p class="sub" id="watchStatus">Conectando…</p></div>
       <div class="vwrap">
         <video id="watchVideo" autoplay playsinline></video>
-        <video id="watchCam" class="camwin br hidden" autoplay muted playsinline title="Câmera de quem transmite — clique pra ampliar, arraste pra trocar o canto"></video>
         <div class="vbar">
           <span class="livebadge"><i></i>AO VIVO</span>
           <span class="vsep"></span>
@@ -427,9 +425,18 @@
           <button class="ghost" onclick="addPhoneCam()">Câmera do celular</button>
         </div>
         <div id="camPanel" class="hidden">
-          <div class="camhint">No app do celular: <b>Transmitir &gt; Câmera &gt; Usar como webcam no PC</b> e digita este código:</div>
+          <div class="camhint" id="camHint">Aponta a <b>câmera do celular</b> pra este QR e ele conecta sozinho.<br>Sem QR? No app: <b>Transmitir &gt; Câmera &gt; Usar como webcam no PC</b> e digita o código:</div>
+          <div id="camQrBox" class="hidden"><div id="camQr"></div></div>
           <div id="camCode">----</div>
           <div id="camStatus">Gerando código…</div>
+          <div id="camCorners" class="hidden">
+            <button class="ghost" data-corner="tl" onclick="setCamCorner('tl')" title="Canto superior esquerdo">↖</button>
+            <button class="ghost" data-corner="tr" onclick="setCamCorner('tr')" title="Canto superior direito">↗</button>
+            <button class="ghost" data-corner="bl" onclick="setCamCorner('bl')" title="Canto inferior esquerdo">↙</button>
+            <button class="ghost" data-corner="br" onclick="setCamCorner('br')" title="Canto inferior direito">↘</button>
+          </div>
+          <div id="camCornerHint" class="hidden">Arraste a janelinha ou escolha o canto</div>
+          <button class="ghost hidden" id="camOnlyBtn" onclick="toggleOnlyCam()" style="width:100%;height:42px;margin-top:10px">Só câmera pra todo mundo</button>
         </div>
         <video id="phoneCamVideo" autoplay muted playsinline style="display:none"></video>
         <video id="screenSrcVideo" autoplay muted playsinline style="display:none"></video>
@@ -838,16 +845,14 @@ function callViewer(e, attempt){
   e.call = host.peer.call(e.conn.peer, outStream(), { sdpTransform: preferH264 });
   try{
     const pc = e.call.peerConnection;
-    let videoSenderIdx = 0;
     pc.getSenders().forEach(sd => {
       if(!sd.track) return;
       const p = sd.getParameters();
       p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}];
       if(sd.track.kind === "video"){
-        const isCam = videoSenderIdx++ > 0; // 1a = tela, 2a = camera
         p.degradationPreference = "maintain-framerate";
-        p.encodings[0].maxBitrate = isCam ? 1500000 : (e.bitrate || 5000000);
-        p.encodings[0].maxFramerate = isCam ? 30 : 60;
+        p.encodings[0].maxBitrate = e.bitrate || 5000000;
+        p.encodings[0].maxFramerate = 60;
         p.encodings[0].networkPriority = "high";
       } else {
         p.encodings[0].maxBitrate = 128000;
@@ -975,12 +980,15 @@ async function switchTo(item){
     nova = vs.getVideoTracks()[0]; nova.contentHint = "motion";
     const antiga = host.videoTrack;
     const trocas = [];
-    host.viewers.forEach(e => {
-      try{
-        const sd = e.call && e.call.peerConnection.getSenders().find(x => x.track && x.track.kind === "video");
-        if(sd) trocas.push(sd.replaceTrack(nova));
-      }catch(err){}
-    });
+    if(!(phoneCam && phoneCam.connected && phoneCam.compTrack)){
+      // com camera, o sender e o composto; so muda a fonte da tela no canvas
+      host.viewers.forEach(e => {
+        try{
+          const sd = e.call && e.call.peerConnection.getSenders().find(x => x.track && x.track.kind === "video");
+          if(sd) trocas.push(sd.replaceTrack(nova));
+        }catch(err){}
+      });
+    }
     const resultados = await Promise.allSettled(trocas);
     const falhas = resultados.filter(r => r.status === "rejected").length;
     if(falhas) log("Aviso: a troca de tela falhou pra " + falhas + " espectador(es).");
@@ -1021,28 +1029,29 @@ function drawQr(code){
   }catch(e){ log("QR falhou: " + e.message); }
 }
 
+function drawCamQr(code){
+  // Deep link lido pela camera normal do celular: abre o app ja no modo webcam.
+  try{
+    const qr = qrcode(0, "M"); qr.addData("telaprive://webcam?codigo=" + code); qr.make();
+    $("camQr").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+    const svg = $("camQr").querySelector("svg");
+    if(svg){ svg.setAttribute("width","146"); svg.setAttribute("height","146"); }
+  }catch(e){ log("QR da camera falhou: " + e.message); }
+}
+
 // ---------- camera do celular sobre a tela (webcam) ----------
 // O celular conecta num segundo Peer (tela-privada-cam-v1-<codigo>) e manda so
 // o video da camera. Aqui o video dele e composto sobre a tela num canvas e o
 // canvas vira a track enviada aos espectadores. Audio segue so o do jogo.
 let phoneCam = null;
 function outVideoTrack(){ return host.videoTrack; }
-// Pra rede vao DUAS tracks de video: tela + camera (cada espectador amplia a
-// camera na tela dele). O composto em canvas e so pra previa de quem transmite.
+// Layout 100% de quem transmite: o composto do canvas (tela + janelinha no
+// canto escolhido, ou so camera) e a track principal pra todo mundo.
+// O que o host ve na previa e o que todo mundo ve. Sem 2a track.
 function outStream(){
-  const tracks = [host.videoTrack];
-  if(phoneCam && phoneCam.connected && phoneCam.camTrack) tracks.push(phoneCam.camTrack);
-  tracks.push(host.audioTrack);
-  return new MediaStream(tracks);
-}
-function recallViewersForCam(){
-  if(!host) return;
-  host.viewers.forEach(e => {
-    if(e.status !== "watching") return;
-    try{ e.conn.send({ type: "cam", on: !!(phoneCam && phoneCam.connected) }); }catch(err){}
-    clearTimeout(e.retryTimer);
-    e.retryTimer = setTimeout(() => callViewer(e, 1), 150);
-  });
+  const video = (phoneCam && phoneCam.connected && phoneCam.compTrack)
+    ? phoneCam.compTrack : host.videoTrack;
+  return new MediaStream([video, host.audioTrack]);
 }
 function camUi(state, code, status){
   const btn = $("camBtn"), panel = $("camPanel");
@@ -1053,6 +1062,10 @@ function camUi(state, code, status){
     const opts = $("camOptions"); if(opts) opts.classList.add("hidden");
     const qb = $("qrBox"); if(qb) qb.style.display = "";
     $("camCode").textContent = "----";
+    const cqb = $("camQrBox"); if(cqb) cqb.classList.add("hidden");
+    $("camCorners").classList.add("hidden");
+    $("camCornerHint").classList.add("hidden");
+    $("camOnlyBtn").classList.add("hidden");
     $("camStatus").textContent = "";
     $("camStatus").classList.remove("on");
   } else {
@@ -1060,9 +1073,45 @@ function camUi(state, code, status){
     panel.classList.remove("hidden");
     const qb = $("qrBox"); if(qb) qb.style.display = "none";
     if(code) $("camCode").textContent = code;
+    const cqb2 = $("camQrBox");
+    if(cqb2){
+      const mostrarQr = state === "waiting" && !!code;
+      cqb2.classList.toggle("hidden", !mostrarQr);
+      if(mostrarQr) drawCamQr(code);
+    }
     if(status !== undefined) $("camStatus").textContent = status;
+    $("camHint").innerHTML = state === "on"
+      ? "Layout vale pra todo mundo: canto e <b>Só câmera</b> aqui no painel."
+      : "Aponta a <b>câmera do celular</b> pra este QR e ele conecta sozinho.<br>Sem QR? No app: <b>Transmitir &gt; Câmera &gt; Usar como webcam no PC</b> e digita o código:";
     $("camStatus").classList.toggle("on", state === "on");
+    $("camCorners").classList.toggle("hidden", state !== "on");
+    $("camCornerHint").classList.toggle("hidden", state !== "on");
+    $("camOnlyBtn").classList.toggle("hidden", state !== "on");
+    if(state === "on"){ updateCornerBtns(); updateOnlyCamBtn(); }
   }
+}
+function updateCornerBtns(){
+  const atual = (phoneCam && phoneCam.corner) || "br";
+  document.querySelectorAll("#camCorners button").forEach(b =>
+    b.classList.toggle("on", b.dataset.corner === atual));
+}
+function setCamCorner(corner){
+  if(!phoneCam) return;
+  phoneCam.corner = corner;
+  phoneCam.big = false;
+  updateCornerBtns(); updateOnlyCamBtn();
+}
+function updateOnlyCamBtn(){
+  const b = $("camOnlyBtn"); if(!b) return;
+  const so = !!(phoneCam && phoneCam.big);
+  b.textContent = so ? "Voltar pra tela" : "Só câmera pra todo mundo";
+  b.classList.toggle("on", so);
+}
+function toggleOnlyCam(){
+  if(!phoneCam || !phoneCam.connected) return;
+  phoneCam.big = !phoneCam.big; // composto: vale pra previa e pra todo mundo
+  updateOnlyCamBtn();
+  log(phoneCam.big ? "So camera pra todo mundo." : "Voltou pra tela com a janelinha.");
 }
 function togglePhoneCam(){
   if(!host) return;
@@ -1208,10 +1257,10 @@ function startComposite(phoneStream, onLabel){
   cam.connected = true;
   $("preview").srcObject = new MediaStream([cam.compTrack, host.audioTrack]);
   $("preview").classList.add("cam-on");
-  recallViewersForCam(); // espectadores recebem tela + camera (2 tracks)
+  replaceOutTrack(cam.compTrack); // espectadores passam a ver o composto, sem rechamada
   camUi("on", cam.code, onLabel || "Câmera do celular no ar, no canto da tela.");
   if(cam.kind === "pc") $("camCode").textContent = "WEBCAM";
-  log("Camera entrou na transmissao (janela no canto). Clique na previa amplia, arrastar troca o canto. Audio segue so o do jogo.");
+  log("Camera entrou na transmissao (janela no canto pra todo mundo). Botoes de canto e So camera no painel. Audio segue so o do jogo.");
 }
 function sizeCompCanvas(cam){
   if(!host) return;
@@ -1248,8 +1297,11 @@ function drawComposite(cam){
     }
     if(sv.readyState >= 2 && sv.videoWidth) ctx.drawImage(sv, 0, 0, W, H);
     if(pv.readyState >= 2 && pv.videoWidth){
-      const pw = Math.round(W * 0.24);
-      const ph = Math.round(pw * pv.videoHeight / pv.videoWidth);
+      let pw = W * 0.17;
+      let ph = pw * pv.videoHeight / pv.videoWidth;
+      const maxPh = H * 0.38; // retrato nao domina a tela
+      if(ph > maxPh){ pw *= maxPh / ph; ph = maxPh; }
+      pw = Math.round(pw); ph = Math.round(ph);
       const m = Math.round(W * 0.022);
       const corner = cam.corner || "br";
       const x = corner.endsWith("l") ? m : W - pw - m;
@@ -1307,7 +1359,7 @@ function stopPhoneCam(restore){
   $("preview").classList.remove("cam-on");
   if(restore && host && cam.connected){
     $("preview").srcObject = host.stream;
-    recallViewersForCam(); // volta pra chamada so com a tela
+    replaceOutTrack(host.videoTrack); // volta pra tela pura, sem rechamada
   }
   if(cam.compTrack){ try{ cam.compTrack.stop(); }catch(e){} }
   camUi("off");
@@ -1380,72 +1432,24 @@ function toggleMuteIconReset(){
   pv.addEventListener("pointerup", e => {
     if(!down || !phoneCam) { down = null; return; }
     const wasDrag = down.moved; down = null;
-    if(!wasDrag){ phoneCam.big = !phoneCam.big; return; }
+    if(!wasDrag){ toggleOnlyCam(); return; }
     const r = pv.getBoundingClientRect();
     const cx = e.clientX - r.left, cy = e.clientY - r.top;
     phoneCam.big = false;
     phoneCam.corner = (cy < r.height/2 ? "t" : "b") + (cx < r.width/2 ? "l" : "r");
+    updateCornerBtns(); updateOnlyCamBtn();
     log("Janela da camera movida pro canto " + phoneCam.corner + " na sua previa.");
   });
 })();
 
-// Janela da camera: clique amplia/volta; arrastar solta no canto mais perto.
-// A escolha e local: nao muda pra quem transmite nem pros outros espectadores.
-function attachCamWindow(camEl){
-  if(!camEl || camEl.dataset.camwin) return;
-  camEl.dataset.camwin = "1";
-  let down = null;
-  camEl.addEventListener("pointerdown", e => {
-    down = { x: e.clientX, y: e.clientY, moved: false };
-    try{ camEl.setPointerCapture(e.pointerId); }catch(err){}
-  });
-  camEl.addEventListener("pointermove", e => {
-    if(!down || camEl.classList.contains("big")) return;
-    if(Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) down.moved = true;
-    if(down.moved){
-      const stage = camEl.parentElement.getBoundingClientRect();
-      const w = camEl.offsetWidth, h = camEl.offsetHeight;
-      camEl.style.left = Math.min(Math.max(0, e.clientX - stage.left - w/2), stage.width - w) + "px";
-      camEl.style.top = Math.min(Math.max(0, e.clientY - stage.top - h/2), stage.height - h) + "px";
-      camEl.style.right = "auto"; camEl.style.bottom = "auto";
-    }
-  });
-  camEl.addEventListener("pointerup", e => {
-    if(!down) return;
-    const wasDrag = down.moved; down = null;
-    if(!wasDrag){ camEl.classList.toggle("big"); return; }
-    const stage = camEl.parentElement.getBoundingClientRect();
-    const r = camEl.getBoundingClientRect();
-    const cx = r.left + r.width/2 - stage.left, cy = r.top + r.height/2 - stage.top;
-    const corner = (cy < stage.height/2 ? "t" : "b") + (cx < stage.width/2 ? "l" : "r");
-    camEl.classList.remove("tl","tr","bl","br");
-    camEl.classList.add(corner);
-    camEl.style.left = camEl.style.top = camEl.style.right = camEl.style.bottom = "";
-  });
-  camEl.addEventListener("pointercancel", () => { down = null;
-    camEl.style.left = camEl.style.top = camEl.style.right = camEl.style.bottom = ""; });
-}
-// Separa tela (1a track de video) + audio pro video principal e a camera
-// (2a track, quando existe) pra janelinha. Espectador antigo ve so a tela.
-function splitCamStream(stream, mainEl, camEl){
+// Layout e 100% de quem transmite: a camera ja vem composta na track
+// principal. Espectador so assiste (sem ampliar/arrastar/canto).
+function splitCamStream(stream, mainEl){
   const vids = stream.getVideoTracks();
   const main = new MediaStream();
   if(vids[0]) main.addTrack(vids[0]);
   stream.getAudioTracks().forEach(t => main.addTrack(t));
   mainEl.srcObject = main;
-  if(camEl){
-    attachCamWindow(camEl);
-    if(vids[1]){
-      camEl.srcObject = new MediaStream([vids[1]]);
-      camEl.classList.remove("hidden");
-      camEl.play().catch(()=>{});
-      vids[1].addEventListener("ended", () => {
-        camEl.classList.add("hidden"); camEl.classList.remove("big"); camEl.srcObject = null;
-      });
-    } else {
-      camEl.classList.add("hidden"); camEl.classList.remove("big"); camEl.srcObject = null;
-    }
-  }
   return main;
 }
 
@@ -1532,7 +1536,7 @@ async function joinWatch(){
       clearTimeout(w.streamTimer);
       w.state = "watching";
       clearTimeout(w.timeoutTimer);
-      splitCamStream(stream, $("watchVideo"), $("watchCam"));
+      splitCamStream(stream, $("watchVideo"));
       $("watchVideo").play().catch(()=>{});
       watchMsg("Assistindo ao vivo.");
       document.body.classList.add("cinemode"); startAmbient(); setWindowLive(true);

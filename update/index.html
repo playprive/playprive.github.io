@@ -359,7 +359,7 @@
     </div>
     <div id="watchLive" class="hidden">
       <canvas id="ambient"></canvas>
-      <div class="cinetop"><span class="cinebrand">TELA <b>PRIVE</b> · CINEMA</span><p class="sub" id="watchStatus">Conectando…</p></div>
+      <div class="cinetop"><span class="cinebrand">TELA <b>PRIVE</b> · CINEMA</span><p class="sub" id="watchStatus">Conectando…</p><p class="sub" id="watchDiag" style="font-size:12px;opacity:.65"></p></div>
       <div class="vwrap">
         <video id="watchVideo" autoplay playsinline></video>
         <div class="vbar">
@@ -478,8 +478,8 @@ let hideIpOn = false; // botao removido a pedido do dono
 function setHideIp(on){ hideIpOn = !!on; const el=$("hideIp"); if(el) el.checked = hideIpOn; }
 
 let iceCache = null;
-async function iceConfig(){
-  if (iceCache && Date.now() - iceCache.at < 12*3600e3) return iceCache.cfg;
+async function iceConfig(relayOnly){
+  if (iceCache && Date.now() - iceCache.at < 12*3600e3) return relayOnly ? { iceServers: iceCache.cfg.iceServers, iceTransportPolicy: "relay" } : iceCache.cfg;
   const servers = ICE.iceServers.slice();
   try {
     const username = Math.floor(Date.now()/1000 + 86400) + ":tela-prive";
@@ -495,7 +495,7 @@ async function iceConfig(){
   } catch(e){}
   const cfg = { iceServers: servers };
   iceCache = { at: Date.now(), cfg };
-  return cfg;
+  return relayOnly ? { iceServers: servers, iceTransportPolicy: "relay" } : cfg;
 }
 const $ = id => document.getElementById(id);
 let selected = null; let lastWindowPid = null; let lastWindowTitle = ""; // {kind:'window'|'screen', sourceId, pid, title}
@@ -650,7 +650,7 @@ async function start(){
     const createPeer = async () => {
       const code = makeCode();
       const peer = new Peer(PREFIX + code.replace("-","").toLowerCase(), { config: await iceConfig() });
-      const h = { peer, code, stream, viewers: new Map(), banned: new Set(),
+      const h = { peer, code, stream, viewers: new Map(), banned: new Set(), tokens: new Map(),
         videoTrack: stream.getVideoTracks()[0], audioTrack, muted: false, autoAccept: autoAcceptOn };
       host = h;
       peer.on("open", () => {
@@ -691,13 +691,14 @@ function removeEntry(h, peerId){
   h.viewers.delete(peerId);
   if(host === h) renderViewers();
 }
+function makeToken(){ return Array.from(crypto.getRandomValues(new Uint8Array(18)), b => "abcdefghijklmnopqrstuvwxyz0123456789"[b % 36]).join(""); }
 function onViewer(h, conn){
   if(h.banned.has(conn.peer)){
     try{ conn.on("open", () => { try{ conn.send({ type:"denied" }); }catch(e){} setTimeout(() => { try{ conn.close(); }catch(e){} }, 300); }); }catch(e){}
     return;
   }
   const pendentes = [...h.viewers.values()].filter(e => e.status !== "watching").length;
-  if(pendentes >= 10){ try{ conn.close(); }catch(e){} return; }
+  if(pendentes >= 14){ try{ conn.close(); }catch(e){} return; }
   const entry = { conn, name: "Alguém", status: "connecting", call: null, lastChat: 0, iceRetry: false };
   h.viewers.set(conn.peer, entry);
   log("Pedido de entrada recebido.");
@@ -723,7 +724,33 @@ function onViewer(h, conn){
   conn.on("data", data => {
     if(!data || host !== h || h.viewers.get(conn.peer) !== entry) return;
     if(data.type === "hello"){
-      if(entry.status === "watching") return; // hello atrasado nao derruba quem ja assiste
+      if(data.token && h.tokens.has(data.token) && entry.status !== "watching"){
+        const oldId = h.tokens.get(data.token);
+        const old = h.viewers.get(oldId);
+        if((!old || old !== entry) && !(old && old.kicked)){
+          entry.name = old ? old.name : String(data.name || "Alguém").slice(0, 40);
+          entry.token = data.token;
+          clearTimeout(entry.helloTimer); clearTimeout(entry.expireTimer);
+          if(old){ h.viewers.delete(oldId); clearEntryTimers(old);
+            try{ if(old.call) old.call.close(); }catch(e){}
+            try{ old.conn.close(); }catch(e){} }
+          h.tokens.set(data.token, conn.peer);
+          entry.status = "pending";
+          log("Espectador " + entry.name + " reconectou (relay), sem nova aprovacao.");
+          approve(conn.peer);
+          renderViewers();
+          return;
+        }
+      }
+      if(entry.status === "watching"){
+        if(!entry.callConnected) try{ conn.send({ type: "approved", token: entry.token }); }catch(e){}
+        return;
+      }
+      if(!data.token && [...h.viewers.values()].filter(x => x.status !== "watching").length > 10){
+        try{ conn.send({ type: "denied" }); }catch(e){}
+        setTimeout(() => removeEntry(h, conn.peer), 300);
+        return;
+      }
       entry.name = String(data.name || "Alguém").slice(0, 40);
       if(entry.status === "connecting") entry.status = "pending";
       try{ conn.send({ type: "waiting" }); }catch(e){}
@@ -776,7 +803,8 @@ function approve(peerId){
   }
   e.status = "watching";
   clearTimeout(e.expireTimer);
-  try{ e.conn.send({ type: "approved" }); }catch(err){}
+  if(!e.token){ e.token = makeToken(); h.tokens.set(e.token, peerId); }
+  try{ e.conn.send({ type: "approved", token: e.token }); }catch(err){}
   log("Aprovado: " + e.name + ". Chamando o video...");
   e.retryTimer = setTimeout(() => callViewer(e, 1), 400);
   renderViewers();
@@ -865,7 +893,7 @@ function callViewer(e, attempt){
   const thisCall = e.call;
   e.call.on("iceStateChanged", st => {
     log("Video (" + e.name + "): " + st);
-    if(st === "connected" || st === "completed"){ connected = true; e.iceRetry = false; watchStats(e); }
+    if(st === "connected" || st === "completed"){ connected = true; e.callConnected = true; e.iceRetry = false; watchStats(e); }
     else if((st === "disconnected" || st === "failed") && connected && e.call === thisCall){
       // caiu depois de conectado: rechama 1x, senao remove da lista
       if(!host || host.viewers.get(e.conn.peer) !== e) return;
@@ -937,6 +965,8 @@ function kickViewer(peerId){
   const h = host;
   const e = h.viewers.get(peerId); if(!e) return;
   h.banned.add(peerId); // nao volta nesta sessao
+  e.kicked = true;
+  if(e.token) h.tokens.delete(e.token);
   try{ e.conn.send({ type: "kicked" }); }catch(err){}
   log("Kickado: " + e.name + ".");
   setTimeout(() => {
@@ -1466,6 +1496,7 @@ function showTab(which){
   }
 }
 function watchMsg(text){ $("watchStatus").textContent = text; }
+function watchDiag(msg){ const el = $("watchDiag"); if(el) el.textContent = (el.textContent ? el.textContent + " · " : "") + msg; log("Assistir: " + msg); }
 let watchSeq = 0;
 async function joinWatch(){
   if(watch) return; // trava anti clique-duplo
@@ -1476,11 +1507,36 @@ async function joinWatch(){
   lsSet("tela-prive-nome", name);
   $("watchForm").classList.add("hidden"); $("watchLive").classList.remove("hidden");
   watchMsg("Conectando… procurando a transmissão com esse código.");
+  $("watchDiag").textContent = ""; watchDiag("procurando transmissão");
   const hostId = PREFIX + code.toLowerCase();
   const seq = ++watchSeq;
-  const peer = new Peer({ config: await iceConfig() });
-  watch = { peer, conn:null, call:null, name, state:"connecting", helloTimer:null, hostId, seq };
+  watch = { peer:null, conn:null, call:null, name, state:"connecting", helloTimer:null, hostId, seq, token:null, relayCycles:0 };
+  connectWatch(false);
+}
+function relayReconnectWatch(){
+  if(!watch) return;
+  if(watch.relayCycles >= 2){
+    watchDiag("relay também não fechou");
+    watchMsg("Sua rede bloqueou a conexão. Tenta trocar de rede/Wi-Fi e entrar de novo.");
+    return;
+  }
+  watch.relayCycles++;
+  watchDiag("tentando de novo via relay (" + watch.relayCycles + " de 2)");
+  watchMsg("Tentando pelo servidor de reserva, sem precisar aprovar de novo…");
   const w = watch;
+  clearInterval(w.helloTimer); clearTimeout(w.streamTimer); clearTimeout(w.timeoutTimer);
+  try{ if(w.call) w.call.close(); }catch(e){}
+  try{ if(w.conn) w.conn.close(); }catch(e){}
+  try{ if(w.peer) w.peer.destroy(); }catch(e){}
+  w.call = null; w.conn = null; w.peer = null; w.pendingCall = null; w.state = "connecting";
+  setTimeout(() => { if(watch === w) connectWatch(true); }, 600);
+}
+async function connectWatch(relayOnly){
+  const w = watch; if(!w) return;
+  const name = w.name, hostId = w.hostId, seq = w.seq;
+  const peer = new Peer({ config: await iceConfig(relayOnly) });
+  w.peer = peer;
+  if(relayOnly) watchDiag("tentando via servidor de reserva (relay)");
   w.timeoutTimer = setTimeout(() => {
     if(watch !== w || w.state !== "connecting") return; // esperando aprovacao nao expira
     watchMsg("Não conectou em 25 segundos. Confere o código e tenta de novo.");
@@ -1493,29 +1549,33 @@ async function joinWatch(){
     w.conn = conn;
     conn.on("open", () => {
       if(watch !== w) return;
-      conn.send({ type:"hello", name });
+      watchDiag("pedido enviado");
+      const hello = () => { try{ conn.send({ type:"hello", name, token: w.token || undefined }); }catch(e){} };
+      hello();
       clearInterval(w.helloTimer);
       w.helloTimer = setInterval(() => {
-        if(watch !== w || w.state !== "connecting"){ clearInterval(w.helloTimer); return; }
-        try{ conn.send({ type:"hello", name }); }catch(e){}
+        if(watch !== w || w.state === "watching"){ clearInterval(w.helloTimer); return; }
+        hello();
       }, 3000);
     });
     conn.on("data", data => {
       if(!data || watch !== w) return;
-      if(data.type === "waiting"){ if(w.state === "connecting") w.state = "waiting"; watchMsg("Pedido enviado. Esperando a aprovação de quem transmite…"); }
+      if(data.type === "waiting"){ if(w.state === "connecting"){ w.state = "waiting"; watchDiag("aguardando aprovação"); } watchMsg("Pedido enviado. Esperando a aprovação de quem transmite…"); }
       else if(data.type === "approved"){
+        if(data.token) w.token = data.token;
         if(w.state === "approved" || w.state === "watching") return;
-        w.state = "approved"; watchMsg("Aprovado! Conectando o vídeo…");
+        w.state = "approved"; watchDiag("aprovado"); watchMsg("Aprovado! Conectando o vídeo…");
         if(w.pendingCall){ const pc = w.pendingCall; w.pendingCall = null; answerWatchCall(pc); }
-        let recalls = 0;
-        const askRecall = () => {
+        clearTimeout(w.streamTimer);
+        w.streamTimer = setTimeout(() => {
           if(watch !== w || w.state !== "approved") return;
-          if(w.call){ w.streamTimer = setTimeout(askRecall, 12000); return; }
-          if(recalls < 3){ recalls++; try{ w.conn.send({ type:"recall" }); }catch(e){}
-            w.streamTimer = setTimeout(askRecall, 12000); }
-          else watchMsg("O vídeo não chegou. A rede de um dos lados bloqueou a conexão — tenta no Wi-Fi dos dois lados.");
-        };
-        w.streamTimer = setTimeout(askRecall, 12000);
+          watchDiag("sem vídeo em 12s, rechamando");
+          try{ w.conn.send({ type:"recall" }); }catch(e){}
+          w.streamTimer = setTimeout(() => {
+            if(watch !== w || w.state !== "approved") return;
+            relayReconnectWatch();
+          }, 13000);
+        }, 12000);
       }
       else if(data.type === "denied"){ watchMsg("Entrada recusada ou transmissão lotada."); sairDepois(); }
       else if(data.type === "ended"){ watchMsg("A transmissão foi encerrada."); sairDepois(); }
@@ -1526,7 +1586,8 @@ async function joinWatch(){
   });
   const answerWatchCall = call => {
     if(w.call && w.call !== call){ try{ w.call.close(); }catch(e){} }
-    w.call = call; call.answer();
+    w.call = call; watchDiag("chamada recebida"); call.answer();
+    call.on("iceStateChanged", st => watchDiag("rede: " + st));
     try{ call.peerConnection.getReceivers().forEach(r => {
       if("jitterBufferTarget" in r) r.jitterBufferTarget = 0;
       if("playoutDelayHint" in r) r.playoutDelayHint = 0;
@@ -1534,7 +1595,7 @@ async function joinWatch(){
     call.on("stream", stream => {
       if(watch !== w) return;
       clearTimeout(w.streamTimer);
-      w.state = "watching";
+      w.state = "watching"; watchDiag("vídeo conectado");
       clearTimeout(w.timeoutTimer);
       splitCamStream(stream, $("watchVideo"));
       $("watchVideo").play().catch(()=>{});

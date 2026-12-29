@@ -1213,6 +1213,7 @@ function setAutoAccept(on){
 }
 function clearEntryTimers(entry){
   clearTimeout(entry.expireTimer); entry.expireTimer = null;
+  clearTimeout(entry.helloTimer); entry.helloTimer = null;
   clearTimeout(entry.retryTimer); entry.retryTimer = null;
   clearTimeout(entry.kickTimer); entry.kickTimer = null;
   clearInterval(entry.statsTimer); entry.statsTimer = null;
@@ -1236,7 +1237,7 @@ function onViewerRequest(conn){
     setTimeout(()=>{ try{conn.close();}catch(e){} }, 300);
     return;
   }
-  const entry = { name:"Alguém", conn, call:null, status:"pending", gotHello:false,
+  const entry = { name:"Alguém", conn, call:null, status:"pending", gotHello:false, helloTimer:null,
     helloToasted:false, lastChatAt:0, callAttempts:0, bitrate:5000000, prevStats:null,
     expireTimer:null, retryTimer:null, kickTimer:null, statsTimer:null };
   host.viewers.set(conn.peer, entry);
@@ -1245,6 +1246,12 @@ function onViewerRequest(conn){
     if (host && host.viewers.get(conn.peer) === entry && entry.status === "pending" && !entry.gotHello)
       removeViewer(conn.peer);
   }, 30000);
+  // Sem hello em 8s (canal de dados travado): com aceitar automatico, aprova
+  // mesmo assim; sem ele, os botoes ja estao na lista desde o inicio.
+  entry.helloTimer = setTimeout(()=>{
+    if (host && host.viewers.get(conn.peer) === entry && entry.status === "pending" && !entry.gotHello && autoAccept)
+      approveViewer(conn.peer);
+  }, 8000);
   conn.on("data", data => {
     if (!host || host.viewers.get(conn.peer) !== entry || !data) return;
     if (data.type === "hello"){
@@ -1593,7 +1600,7 @@ function joinViewer(){
   diag("procurando transmissão");
   connectViewer();
 }
-function relayReconnectViewer(){
+function relayReconnectViewer(preApproval){
   if (!viewer) return;
   if (viewer.relayCycles >= 2){
     diag("relay também não fechou");
@@ -1602,9 +1609,9 @@ function relayReconnectViewer(){
   }
   viewer.relayCycles++;
   diag("tentando de novo via relay (" + viewer.relayCycles + " de 2)");
-  waitScreen("Tentando de novo...", "Sua rede não deixou conectar direto. Tentando pelo servidor de reserva, sem precisar aprovar de novo.", true);
+  waitScreen("Tentando de novo...", preApproval ? "Sem resposta ainda. Tentando pelo servidor de reserva." : "Sua rede não deixou conectar direto. Tentando pelo servidor de reserva, sem precisar aprovar de novo.", true);
   const v = viewer;
-  clearInterval(v.helloTimer); clearTimeout(v.streamTimer);
+  clearInterval(v.helloTimer); clearTimeout(v.streamTimer); clearTimeout(v.preTimer);
   try { if (v.call) v.call.close(); } catch(e){}
   try { if (v.conn) v.conn.close(); } catch(e){}
   try { if (v.peer) v.peer.destroy(); } catch(e){}
@@ -1617,6 +1624,14 @@ async function connectViewer(relayOnly){
   const peer = new Peer(PREFIX + "v-" + suffix, { config: await iceConfig(relayOnly) });
   if (relayOnly) diag("tentando via servidor de reserva (relay)");
   viewer.peer = peer;
+  const v = viewer;
+  // Trava pre-aprovacao: sem waiting/approved em 10s -> relay.
+  clearTimeout(v.preTimer);
+  v.preTimer = setTimeout(()=>{
+    if (viewer !== v || v.state !== "connecting") return;
+    diag("sem resposta, tentando via relay");
+    relayReconnectViewer(true);
+  }, 10000);
   peer.on("open", ()=>{
     if (!viewer || viewer.peer !== peer) return;
     const conn = peer.connect(PREFIX + code.toLowerCase(), { reliable:true });
@@ -1634,12 +1649,14 @@ async function connectViewer(relayOnly){
     conn.on("data", data => {
       if (!viewer || !data) return;
       if (data.type === "waiting"){
+        clearTimeout(viewer.preTimer);
         if (viewer.state !== "waiting") diag("aguardando aprovação");
         viewer.state = "waiting";
         waitScreen("Pedido enviado", "Aguardando quem transmite aprovar sua entrada. Fique nesta tela.", true);
       } else if (data.type === "approved"){
         if (data.token) viewer.token = data.token;
         if (viewer.state === "approved" || viewer.state === "watching") return;
+        clearTimeout(viewer.preTimer);
         viewer.state = "approved";
         diag("aprovado");
         if (viewer.pendingCall){ const pc = viewer.pendingCall; viewer.pendingCall = null; answerCall(pc); }
@@ -1797,7 +1814,7 @@ function togglePip(){
 function cleanupViewer(backHome){
   if (!viewer) { if (backHome) show("screen-home"); return; }
   const v = viewer; viewer = null;
-  clearInterval(v.timer); clearTimeout(v.streamTimer); clearInterval(v.helloTimer);
+  clearInterval(v.timer); clearTimeout(v.streamTimer); clearInterval(v.helloTimer); clearTimeout(v.preTimer);
   try { if (v.call) v.call.close(); } catch(e){}
   try { if (v.conn) v.conn.close(); } catch(e){}
   try { if (v.peer) v.peer.destroy(); } catch(e){}

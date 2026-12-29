@@ -320,6 +320,21 @@
   #watch>h2,#watch>.sub,#watchForm{width:100%;max-width:420px;margin-left:auto;margin-right:auto}
   #watch>h2{margin-top:64px}
   #watchForm .row button{width:100%}
+
+  /* qualidade fixa estilo YouTube (espectador) */
+  .vbar .qbtn{width:auto;min-width:52px;padding:0 12px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.03em}
+  .qmenu{position:absolute;right:0;bottom:calc(100% + 12px);min-width:172px;padding:6px;border-radius:16px;z-index:20;
+    background:linear-gradient(165deg,rgba(19,25,38,.96),rgba(14,18,25,.96));border:1px solid rgba(201,168,106,.45);
+    box-shadow:0 18px 44px rgba(0,0,0,.5);backdrop-filter:blur(18px) saturate(160%)}
+  .qmenu[hidden]{display:none}
+  .qmenu .qtitle{padding:7px 10px 5px;font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#c9a86a}
+  .vbar .qmenu button{display:flex;width:100%;height:38px;border-radius:10px;justify-content:space-between;align-items:center;
+    padding:0 10px;font-size:13px;font-weight:700;color:#e8ecf3;text-align:left}
+  .vbar .qmenu button::after{display:none}
+  .vbar .qmenu button:hover{transform:none}
+  .vbar .qmenu button.sel{color:#e3c98f;background:rgba(201,168,106,.16)}
+  .vbar .qmenu button .qcheck{opacity:0;color:#c9a86a}
+  .vbar .qmenu button.sel .qcheck{opacity:1}
 </style>
 </head>
 <body>
@@ -367,6 +382,7 @@
           <span class="vsep"></span>
           <button id="watchMute" onclick="watchToggleMute()" data-label="Silenciar"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
           <input class="vol" id="watchVol" type="range" min="0" max="100" value="100" oninput="watchVolume(this)" title="Volume">
+          <span style="position:relative;display:inline-flex"><button type="button" class="qbtn" id="watchQuality" data-label="Qualidade" aria-label="Qualidade" aria-haspopup="menu" aria-expanded="false">Auto</button><span class="qmenu" id="watchQualityMenu" role="menu" hidden><span class="qtitle" style="display:block">Qualidade</span><button type="button" role="menuitemradio" data-quality="auto"><span>Automática</span><span class="qcheck">✓</span></button><button type="button" role="menuitemradio" data-quality="1080"><span>1080p</span><span class="qcheck">✓</span></button><button type="button" role="menuitemradio" data-quality="720"><span>720p</span><span class="qcheck">✓</span></button><button type="button" role="menuitemradio" data-quality="480"><span>480p</span><span class="qcheck">✓</span></button><button type="button" role="menuitemradio" data-quality="360"><span>360p</span><span class="qcheck">✓</span></button><button type="button" role="menuitemradio" data-quality="240"><span>240p</span><span class="qcheck">✓</span></button></span></span>
           <button onclick="popOut('watchVideo')" data-label="Desanexar vídeo"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="6" height="4" rx="1" fill="currentColor" stroke="none"/></svg></button>
           <span class="vsep"></span><button onclick="watchFullscreen()" data-label="Tela cheia"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
           <button class="vend" onclick="leaveWatch()" data-label="Sair"><svg viewBox="0 0 24 24"><path d="M7 7h10v10H7z" fill="currentColor" stroke="none"/></svg></button>
@@ -778,7 +794,7 @@ function onViewer(h, conn){
   }
   const pendentes = [...h.viewers.values()].filter(e => e.status !== "watching").length;
   if(pendentes >= 14){ try{ conn.close(); }catch(e){} return; }
-  const entry = { conn, name: "Alguém", status: "connecting", call: null, lastChat: 0, iceRetry: false };
+  const entry = { conn, name: "Alguém", status: "connecting", call: null, lastChat: 0, iceRetry: false, quality: "auto", bitrate: 5000000 };
   h.viewers.set(conn.peer, entry);
   log("Pedido de entrada recebido.");
   renderViewers();
@@ -835,6 +851,10 @@ function onViewer(h, conn){
       try{ conn.send({ type: "waiting" }); }catch(e){}
       renderViewers();
       if(h.autoAccept && entry.status === "pending") approve(conn.peer);
+    } else if(data.type === "quality"){
+      const q = validQuality(data.value);
+      if(q !== null && entry.quality !== q){ entry.quality = q; applyEntryQuality(entry);
+        log("Qualidade de " + entry.name + ": " + (q === "auto" ? "automática" : q + "p") + "."); }
     } else if(data.type === "route" && ["DIRETO","CLOUDFLARE","RELAY"].includes(data.tag)){
       if(entry.route !== data.tag){ entry.route = data.tag; renderViewers(); }
     } else if(data.type === "recall" && entry.status === "watching"){
@@ -907,6 +927,39 @@ function preferH264(sdp){
   }).join("\r\n");
 }
 // monitora a conexao: mostra a rota (direta ou relay) e ajusta o bitrate sozinho
+
+const QUALITY_PRESETS = {1080:{bitrate:7000000,fps:60},720:{bitrate:3000000,fps:60},
+  480:{bitrate:1500000,fps:30},360:{bitrate:800000,fps:30},240:{bitrate:400000,fps:30}};
+function validQuality(v){ return v==="auto" || Object.prototype.hasOwnProperty.call(QUALITY_PRESETS, v) ? (v==="auto"?"auto":Number(v)) : null; }
+function qualityEncoding(entry, track){
+  const q = entry.quality || "auto";
+  let srcShort = 0;
+  try{ const st = track && track.getSettings ? track.getSettings() : {};
+    if(st.width && st.height) srcShort = Math.min(st.width, st.height);
+    else if(st.height) srcShort = st.height; }catch(e){}
+  if(!srcShort) srcShort = 1080;
+  if(q==="auto") return {scale:1, bitrate:entry.bitrate || 5000000, fps:60, degradation:"maintain-framerate"};
+  const p = QUALITY_PRESETS[q];
+  return {scale:Math.max(1, srcShort/q), bitrate:p.bitrate, fps:p.fps, degradation:"maintain-resolution"};
+}
+function applyQualitySender(e, sd){
+  try{
+    const p = sd.getParameters();
+    p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}];
+    const qe = qualityEncoding(e, sd.track);
+    p.degradationPreference = qe.degradation;
+    p.encodings[0].maxBitrate = qe.bitrate;
+    p.encodings[0].scaleResolutionDownBy = qe.scale;
+    p.encodings[0].maxFramerate = qe.fps;
+    p.encodings[0].networkPriority = "high";
+    sd.setParameters(p).catch(()=>{});
+  }catch(err){}
+}
+function applyEntryQuality(e){
+  try{ const pc=e.call && e.call.peerConnection; if(!pc) return;
+    pc.getSenders().filter(sd=>sd.track && sd.track.kind==="video").forEach(sd=>applyQualitySender(e,sd));
+  }catch(err){}
+}
 function watchStats(e){
   clearInterval(e.statsTimer);
   e.bitrate = 5000000; let lastLost = 0, lastSent = 0, rota = "";
@@ -933,13 +986,13 @@ function watchStats(e){
         let novo = e.bitrate;
         if(perda > 0.04 || (rtt && rtt > 0.25)) novo = Math.max(1500000, Math.round(e.bitrate * 0.7));
         else if(perda < 0.01 && (!rtt || rtt < 0.12)) novo = Math.min(6000000, Math.round(e.bitrate * 1.15));
-        if(novo !== e.bitrate){
+        if((e.quality || "auto") === "auto" && novo !== e.bitrate){
           e.bitrate = novo;
           const sdTela = e.call.peerConnection.getSenders().find(sd => sd.track && sd.track.kind === "video");
           [sdTela].forEach(sd => {
             if(sd && sd.track && sd.track.kind === "video"){
               const p = sd.getParameters();
-              if(p.encodings && p.encodings[0]){ p.encodings[0].maxBitrate = novo; sd.setParameters(p).catch(()=>{}); }
+              applyQualitySender(e, sd);
             }
           });
           log("Qualidade ajustada pra " + (novo/1000000).toFixed(1) + " Mbps (perda " + Math.round(perda*100) + "%, ping " + (rtt ? Math.round(rtt*1000) + "ms" : "?") + ").");
@@ -961,9 +1014,11 @@ function callViewer(e, attempt){
       const p = sd.getParameters();
       p.encodings = p.encodings && p.encodings.length ? p.encodings : [{}];
       if(sd.track.kind === "video"){
-        p.degradationPreference = "maintain-framerate";
-        p.encodings[0].maxBitrate = e.bitrate || 5000000;
-        p.encodings[0].maxFramerate = 60;
+        const qe = qualityEncoding(e, sd.track);
+        p.degradationPreference = qe.degradation;
+        p.encodings[0].maxBitrate = qe.bitrate;
+        p.encodings[0].scaleResolutionDownBy = qe.scale;
+        p.encodings[0].maxFramerate = qe.fps;
         p.encodings[0].networkPriority = "high";
       } else {
         p.encodings[0].maxBitrate = 128000;
@@ -1568,6 +1623,48 @@ function splitCamStream(stream, mainEl){
 
 // ---------- assistir (mesmo protocolo do site) ----------
 let watch = null; // {peer, conn, call, name, state, helloTimer}
+
+// ===== Qualidade fixa do espectador (estilo YouTube) =====
+const QUALITY_VALUES = ["auto",1080,720,480,360,240];
+let viewerQuality = (()=>{ try{ const q=localStorage.getItem("tela-prive-qualidade");
+  const n=Number(q); return QUALITY_VALUES.includes(n)?n:"auto"; }catch(e){ return "auto"; } })();
+function qualityLabel(q){ return q==="auto" ? "Auto" : q+"p"; }
+function renderQualityMenu(){
+  const b=document.getElementById("watchQuality"); if(b) b.textContent=qualityLabel(viewerQuality);
+  document.querySelectorAll("#watchQualityMenu [data-quality]").forEach(el=>{
+    const v=el.dataset.quality==="auto"?"auto":Number(el.dataset.quality);
+    el.classList.toggle("sel", v===viewerQuality);
+    el.setAttribute("aria-checked", v===viewerQuality ? "true" : "false");
+  });
+}
+function sendQuality(){
+  try{ const c=(typeof watch!=="undefined" && watch && watch.conn); if(c) c.send({type:"quality", value:viewerQuality}); }catch(e){}
+}
+function setViewerQuality(v){
+  if(!QUALITY_VALUES.includes(v)) return;
+  viewerQuality=v;
+  try{ localStorage.setItem("tela-prive-qualidade", String(v)); }catch(e){}
+  renderQualityMenu(); sendQuality();
+}
+function toggleQualityMenu(force){
+  const m=document.getElementById("watchQualityMenu"), b=document.getElementById("watchQuality");
+  if(!m) return;
+  const open = force!==undefined ? force : m.hidden;
+  m.hidden=!open; if(b) b.setAttribute("aria-expanded", open?"true":"false");
+}
+(function initQualityMenu(){
+  const b=document.getElementById("watchQuality"), m=document.getElementById("watchQualityMenu");
+  if(!b||!m) return;
+  renderQualityMenu();
+  b.addEventListener("click", e=>{ e.stopPropagation(); toggleQualityMenu(); });
+  m.addEventListener("click", e=>{ e.stopPropagation();
+    const el=e.target.closest("[data-quality]"); if(!el) return;
+    setViewerQuality(el.dataset.quality==="auto"?"auto":Number(el.dataset.quality));
+    toggleQualityMenu(false);
+  });
+  document.addEventListener("click", e=>{ if(!m.hidden && !m.contains(e.target) && e.target!==b) toggleQualityMenu(false); });
+  document.addEventListener("keydown", e=>{ if(e.key==="Escape") toggleQualityMenu(false); });
+})();
 function showTab(which){
   $("tabHost").classList.toggle("on", which === "host");
   $("tabViewer").classList.toggle("on", which === "viewer");
@@ -1683,7 +1780,7 @@ async function connectWatch(relayOnly){
       if(watch !== w) return;
       watchDiag("pedido enviado");
       const hello = () => { try{ conn.send({ type:"hello", name, token: w.token || undefined }); }catch(e){} };
-      hello();
+      hello(); sendQuality();
       clearInterval(w.helloTimer);
       w.helloTimer = setInterval(() => {
         if(watch !== w || w.state === "watching"){ clearInterval(w.helloTimer); return; }
@@ -1696,7 +1793,7 @@ async function connectWatch(relayOnly){
       else if(data.type === "approved"){
         if(data.token) w.token = data.token;
         if(w.state === "approved" || w.state === "watching") return;
-        clearTimeout(w.preTimer); w.state = "approved"; watchDiag("aprovado"); armFrameWatchdog(); watchMsg("Aprovado! Conectando o vídeo…");
+        clearTimeout(w.preTimer); w.state = "approved"; sendQuality(); watchDiag("aprovado"); armFrameWatchdog(); watchMsg("Aprovado! Conectando o vídeo…");
         if(w.pendingCall){ const pc = w.pendingCall; w.pendingCall = null; answerWatchCall(pc); }
         clearTimeout(w.streamTimer);
         w.streamTimer = setTimeout(() => {

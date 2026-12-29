@@ -865,7 +865,86 @@ const ICE = { iceServers: [
 ]};
 
 let iceCache = null;
+
+// ===== Cloudflare TURN (cascata: direto -> Cloudflare -> reserva publica) =====
+const CF_WORKER = "https://tela-prive-turn.contatoajm38.workers.dev/credentials";
+let cfCache = null, cfDeclined = false, cfAsking = null;
+function cfLs(k,v){ try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){ return null; } }
+function askRelayPassword(msg){
+  if(cfAsking) return cfAsking;
+  cfAsking = new Promise(resolve=>{
+    const box=document.createElement("div");
+    box.setAttribute("style","position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:rgba(4,6,10,.78);padding:20px");
+    box.innerHTML='<div style="max-width:360px;width:100%;background:linear-gradient(165deg,#131926,#0e1219);border:1px solid #1f2735;border-radius:16px;padding:22px;color:#e8ecf3;font-family:system-ui,sans-serif">'
+      +'<div style="font-size:16px;font-weight:800;letter-spacing:.06em">Senha do <span style="color:#c9a86a">Cloudflare</span></div>'
+      +'<p style="color:#9aa7ba;font-size:13.5px;line-height:1.5" data-m></p>'
+      +'<input type="password" autocomplete="off" placeholder="Senha" style="width:100%;box-sizing:border-box;background:#0a0e15;border:1px solid #1f2735;border-radius:10px;color:#e8ecf3;padding:13px;font-size:16px;outline:none">'
+      +'<button data-ok style="width:100%;margin-top:14px;background:linear-gradient(160deg,#d8bc82,#b8934f);color:#171207;border:0;font-weight:800;letter-spacing:.06em;text-transform:uppercase;font-size:14px;padding:14px;border-radius:10px;cursor:pointer">Usar Cloudflare</button>'
+      +'<button data-no style="width:100%;margin-top:8px;background:transparent;color:#9aa7ba;border:1px solid #1f2735;font-weight:700;font-size:13px;padding:11px;border-radius:10px;cursor:pointer">Agora nao</button></div>';
+    box.querySelector("[data-m]").textContent = msg || "A conexao direta falhou. Pra usar o retransmissor Cloudflare, digite a senha (fica salva neste aparelho).";
+    document.body.appendChild(box);
+    const input=box.querySelector("input"); setTimeout(()=>input.focus(),50);
+    const done=v=>{ box.remove(); cfAsking=null; resolve(v); };
+    box.querySelector("[data-ok]").onclick=()=>{ const v=input.value.trim(); done(v||null); };
+    box.querySelector("[data-no]").onclick=()=>done(null);
+    input.addEventListener("keydown",e=>{ if(e.key==="Enter") box.querySelector("[data-ok]").click(); });
+  });
+  return cfAsking;
+}
+async function fetchCfServers(){
+  if(cfCache && Date.now()-cfCache.at < 12*3600e3) return cfCache.servers;
+  try{ const raw=cfLs("tela-prive-cf-cache"); if(raw){ const c=JSON.parse(raw);
+    if(c && Date.now()-c.at < 12*3600e3 && Array.isArray(c.servers) && c.servers.length){ cfCache=c; return c.servers; } } }catch(e){}
+  if(cfDeclined) return null;
+  let pw = cfLs("tela-prive-relay-senha");
+  for(let attempt=0; attempt<2; attempt++){
+    if(!pw){ pw = await askRelayPassword(attempt ? "Senha do Cloudflare incorreta. Tenta de novo." : null);
+      if(!pw){ cfDeclined=true; return null; } }
+    try{
+      const r = await fetch(CF_WORKER, { headers:{ "X-Relay-Password": pw } });
+      if(r.status===401){ cfLs("tela-prive-relay-senha",null); pw=null; continue; }
+      if(!r.ok) return null;
+      const data = await r.json();
+      let servers = data.iceServers || data.ice_servers || [];
+      if(!Array.isArray(servers)) servers=[servers];
+      servers = servers.filter(s=>s && s.urls).map(s=>({ urls:s.urls, username:s.username, credential:s.credential }));
+      if(!servers.length) return null;
+      cfLs("tela-prive-relay-senha", pw);
+      cfCache = { at:Date.now(), servers };
+      cfLs("tela-prive-cf-cache", JSON.stringify(cfCache));
+      return servers;
+    }catch(e){ return null; }
+  }
+  cfDeclined = true; return null;
+}
+// Etiqueta de rota pelo par ICE nomeado: relay+cloudflare=CLOUDFLARE, relay=RELAY, resto=DIRETO
+function routeTagFromStats(stats){
+  let tag=null;
+  stats.forEach(r=>{
+    if(r.type==="candidate-pair" && r.nominated && (r.state==="succeeded" || r.selected)){
+      const loc=stats.get(r.localCandidateId), rem=stats.get(r.remoteCandidateId);
+      const types=[loc&&loc.candidateType, rem&&rem.candidateType];
+      const urls=[loc&&loc.url, rem&&rem.url].join(" ");
+      tag = types.includes("relay") ? (urls.includes("cloudflare") ? "CLOUDFLARE" : "RELAY") : "DIRETO";
+    }
+  });
+  return tag;
+}
+function pollRoute(getPc, alive, onTag){
+  let last=null, tries=0;
+  const t=setInterval(async()=>{
+    if(!alive() || ++tries>30){ clearInterval(t); return; }
+    try{ const pc=getPc(); if(!pc||!pc.getStats) return;
+      const tag=routeTagFromStats(await pc.getStats());
+      if(tag && tag!==last){ last=tag; onTag(tag); }
+      if(tag && (pc.iceConnectionState==="connected"||pc.iceConnectionState==="completed")) clearInterval(t);
+    }catch(e){}
+  },2000);
+  return t;
+}
+
 async function iceConfig(relayOnly){
+  if(relayOnly){ const cf=await fetchCfServers(); if(cf) return { iceServers: cf, iceTransportPolicy: "relay" }; }
   if (iceCache && Date.now() - iceCache.at < 12*3600e3) return relayOnly ? { iceServers: iceCache.cfg.iceServers, iceTransportPolicy: "relay" } : iceCache.cfg;
   const servers = ICE.iceServers.slice();
   try {
@@ -1299,6 +1378,8 @@ function onViewerRequest(conn){
           toast(entry.name + " quer assistir. Aprove ou recuse na lista.");
         }
       }
+    } else if (data.type === "route" && ["DIRETO","CLOUDFLARE","RELAY"].includes(data.tag)){
+      if (entry.route !== data.tag){ entry.route = data.tag; renderHostLists(); }
     } else if (data.type === "recall" && entry.status === "watching"){
       entry.callAttempts = 0; placeCall(conn.peer, entry);
     } else if (data.type === "chat" && entry.status === "watching"){
@@ -1357,6 +1438,8 @@ function watchStats(peerId, entry){
         if (r.type === "candidate-pair" && r.nominated && r.currentRoundTripTime != null)
           rtt = r.currentRoundTripTime * 1000;
       });
+      const tag = routeTagFromStats(stats);
+      if (tag && entry.route !== tag){ entry.route = tag; renderHostLists(); }
       const prev = entry.prevStats;
       entry.prevStats = { lost, received };
       if (!prev) return;
@@ -1500,7 +1583,7 @@ function renderHostLists(){
     avatar.textContent = e.name.charAt(0).toUpperCase();
     const who = document.createElement("div"); who.className = "who";
     const b = document.createElement("b"); b.textContent = e.name;
-    const span = document.createElement("span"); span.textContent = "assistindo agora";
+    const span = document.createElement("span"); span.textContent = "assistindo agora" + (e.route ? " (" + e.route + ")" : "");
     who.append(b, span);
     const kick = document.createElement("button"); kick.className = "btn-ghost btn-small"; kick.textContent = "Remover";
     kick.addEventListener("click", ()=> kickViewer(id));
@@ -1750,6 +1833,7 @@ async function connectViewer(relayOnly){
       viewer.retries = 0;
       viewer.state = "watching";
       diag("vídeo conectado");
+      pollRoute(()=>call.peerConnection, ()=>viewer && viewer.call===call, tag=>{ diag("rota: (" + tag + ")"); try{ viewer.conn.send({type:"route", tag}); }catch(e){} });
       viewer.startedAt = Date.now();
       $("viewer-wait").style.display = "none";
       $("viewer-live").style.display = "block";

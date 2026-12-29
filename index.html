@@ -1600,6 +1600,47 @@ function joinViewer(){
   diag("procurando transmissão");
   connectViewer();
 }
+
+// Recuperacao por VIDEO REAL: stream event nao basta (ICE pode ficar
+// checking com tela preta). Vigia frames decodificados/videoWidth.
+function armFrameWatchdog(){
+  const v = viewer; if(!v || v.frameTimer) return;
+  v.frameStart = Date.now(); v.lastFrames = null; v.lastVideoTime = 0;
+  v.hasFrame = false; v.lastAdvance = Date.now();
+  v.frameTimer = setInterval(async ()=>{
+    if(viewer !== v || v.frameChecking) return;
+    if(v.state !== "approved" && v.state !== "watching"){ clearInterval(v.frameTimer); v.frameTimer=null; return; }
+    v.frameChecking = true;
+    try{
+      const el = $("viewer-video");
+      let frames = null;
+      try{
+        const pc = v.call && v.call.peerConnection;
+        if(pc && pc.getStats){ const stats = await pc.getStats(); let sum = 0, seen=false;
+          stats.forEach(r=>{ if(r.type==="inbound-rtp" && (r.kind==="video"||r.mediaType==="video") && typeof r.framesDecoded==="number"){ sum+=r.framesDecoded; seen=true; } });
+          if(seen) frames = sum;
+        }
+      }catch(e){}
+      if(frames === null && el.getVideoPlaybackQuality) frames = el.getVideoPlaybackQuality().totalVideoFrames;
+      const now = Date.now(), elapsed = now - v.frameStart;
+      const ice = v.call && v.call.peerConnection ? v.call.peerConnection.iceConnectionState : "";
+      const iceOk = ice === "connected" || ice === "completed";
+      const advancing = (frames !== null && v.lastFrames !== null && frames > v.lastFrames) ||
+                        (el.videoWidth > 0 && el.currentTime > v.lastVideoTime + 0.1);
+      if(frames !== null && frames > 0 || el.videoWidth > 0) v.hasFrame = true;
+      if(advancing || (v.hasFrame && v.lastFrames === null)) v.lastAdvance = now;
+      if(frames !== null) v.lastFrames = frames;
+      v.lastVideoTime = el.currentTime || 0;
+      if(iceOk && v.hasFrame){ clearInterval(v.frameTimer); v.frameTimer=null; return; }
+      const stalled = v.hasFrame && !iceOk && (now - v.lastAdvance >= 13000);
+      if((elapsed >= 13000 && !v.hasFrame) || stalled || (elapsed >= 40000 && !v.hasFrame)){
+        clearInterval(v.frameTimer); v.frameTimer = null;
+        diag("vídeo não chegou, tentando via relay");
+        relayReconnectViewer();
+      }
+    } finally { v.frameChecking = false; }
+  }, 3000);
+}
 function relayReconnectViewer(preApproval){
   if (!viewer) return;
   if (viewer.relayCycles >= 2){
@@ -1611,7 +1652,7 @@ function relayReconnectViewer(preApproval){
   diag("tentando de novo via relay (" + viewer.relayCycles + " de 2)");
   waitScreen("Tentando de novo...", preApproval ? "Sem resposta ainda. Tentando pelo servidor de reserva." : "Sua rede não deixou conectar direto. Tentando pelo servidor de reserva, sem precisar aprovar de novo.", true);
   const v = viewer;
-  clearInterval(v.helloTimer); clearTimeout(v.streamTimer); clearTimeout(v.preTimer);
+  clearInterval(v.helloTimer); clearTimeout(v.streamTimer); clearTimeout(v.preTimer); clearInterval(v.frameTimer); v.frameTimer=null;
   try { if (v.call) v.call.close(); } catch(e){}
   try { if (v.conn) v.conn.close(); } catch(e){}
   try { if (v.peer) v.peer.destroy(); } catch(e){}
@@ -1658,7 +1699,7 @@ async function connectViewer(relayOnly){
         if (viewer.state === "approved" || viewer.state === "watching") return;
         clearTimeout(viewer.preTimer);
         viewer.state = "approved";
-        diag("aprovado");
+        diag("aprovado"); armFrameWatchdog();
         if (viewer.pendingCall){ const pc = viewer.pendingCall; viewer.pendingCall = null; answerCall(pc); }
         waitScreen("Aprovado!", "Conectando o vídeo...", true);
         clearTimeout(viewer.streamTimer);
@@ -1814,7 +1855,7 @@ function togglePip(){
 function cleanupViewer(backHome){
   if (!viewer) { if (backHome) show("screen-home"); return; }
   const v = viewer; viewer = null;
-  clearInterval(v.timer); clearTimeout(v.streamTimer); clearInterval(v.helloTimer); clearTimeout(v.preTimer);
+  clearInterval(v.timer); clearTimeout(v.streamTimer); clearInterval(v.helloTimer); clearTimeout(v.preTimer); clearInterval(v.frameTimer);
   try { if (v.call) v.call.close(); } catch(e){}
   try { if (v.conn) v.conn.close(); } catch(e){}
   try { if (v.peer) v.peer.destroy(); } catch(e){}

@@ -1513,6 +1513,46 @@ async function joinWatch(){
   watch = { peer:null, conn:null, call:null, name, state:"connecting", helloTimer:null, hostId, seq, token:null, relayCycles:0 };
   connectWatch(false);
 }
+
+// Recuperacao por VIDEO REAL: stream event nao basta (ICE checking + tela preta).
+function armFrameWatchdog(){
+  const w = watch; if(!w || w.frameTimer) return;
+  w.frameStart = Date.now(); w.lastFrames = null; w.lastVideoTime = 0;
+  w.hasFrame = false; w.lastAdvance = Date.now();
+  w.frameTimer = setInterval(async () => {
+    if(watch !== w || w.frameChecking) return;
+    if(w.state !== "approved" && w.state !== "watching"){ clearInterval(w.frameTimer); w.frameTimer=null; return; }
+    w.frameChecking = true;
+    try{
+      const el = $("watchVideo");
+      let frames = null;
+      try{
+        const pc = w.call && w.call.peerConnection;
+        if(pc && pc.getStats){ const stats = await pc.getStats(); let sum=0, seen=false;
+          stats.forEach(r=>{ if(r.type==="inbound-rtp" && (r.kind==="video"||r.mediaType==="video") && typeof r.framesDecoded==="number"){ sum+=r.framesDecoded; seen=true; } });
+          if(seen) frames = sum;
+        }
+      }catch(e){}
+      if(frames === null && el.getVideoPlaybackQuality) frames = el.getVideoPlaybackQuality().totalVideoFrames;
+      const now = Date.now(), elapsed = now - w.frameStart;
+      const ice = w.call && w.call.peerConnection ? w.call.peerConnection.iceConnectionState : "";
+      const iceOk = ice === "connected" || ice === "completed";
+      const advancing = (frames !== null && w.lastFrames !== null && frames > w.lastFrames) ||
+                        (el.videoWidth > 0 && el.currentTime > w.lastVideoTime + 0.1);
+      if((frames !== null && frames > 0) || el.videoWidth > 0) w.hasFrame = true;
+      if(advancing || (w.hasFrame && w.lastFrames === null)) w.lastAdvance = now;
+      if(frames !== null) w.lastFrames = frames;
+      w.lastVideoTime = el.currentTime || 0;
+      if(iceOk && w.hasFrame){ clearInterval(w.frameTimer); w.frameTimer=null; return; }
+      const stalled = w.hasFrame && !iceOk && (now - w.lastAdvance >= 13000);
+      if((elapsed >= 13000 && !w.hasFrame) || stalled || (elapsed >= 40000 && !w.hasFrame)){
+        clearInterval(w.frameTimer); w.frameTimer = null;
+        watchDiag("vídeo não chegou, tentando via relay");
+        relayReconnectWatch();
+      }
+    } finally { w.frameChecking = false; }
+  }, 3000);
+}
 function relayReconnectWatch(preApproval){
   if(!watch) return;
   if(watch.relayCycles >= 2){
@@ -1524,7 +1564,8 @@ function relayReconnectWatch(preApproval){
   watchDiag("tentando de novo via relay (" + watch.relayCycles + " de 2)");
   watchMsg(preApproval ? "Sem resposta ainda. Tentando pelo servidor de reserva…" : "Tentando pelo servidor de reserva, sem precisar aprovar de novo…");
   const w = watch;
-  clearInterval(w.helloTimer); clearTimeout(w.streamTimer); clearTimeout(w.timeoutTimer); clearTimeout(w.preTimer);
+  clearInterval(w.helloTimer); clearTimeout(w.streamTimer); clearTimeout(w.timeoutTimer); clearTimeout(w.preTimer); clearInterval(w.frameTimer); w.frameTimer=null;
+  document.body.classList.remove("cinemode"); stopAmbient(); setWindowLive(false);
   try{ if(w.call) w.call.close(); }catch(e){}
   try{ if(w.conn) w.conn.close(); }catch(e){}
   try{ if(w.peer) w.peer.destroy(); }catch(e){}
@@ -1572,7 +1613,7 @@ async function connectWatch(relayOnly){
       else if(data.type === "approved"){
         if(data.token) w.token = data.token;
         if(w.state === "approved" || w.state === "watching") return;
-        clearTimeout(w.preTimer); w.state = "approved"; watchDiag("aprovado"); watchMsg("Aprovado! Conectando o vídeo…");
+        clearTimeout(w.preTimer); w.state = "approved"; watchDiag("aprovado"); armFrameWatchdog(); watchMsg("Aprovado! Conectando o vídeo…");
         if(w.pendingCall){ const pc = w.pendingCall; w.pendingCall = null; answerWatchCall(pc); }
         clearTimeout(w.streamTimer);
         w.streamTimer = setTimeout(() => {
@@ -1678,7 +1719,7 @@ function leaveWatch(){
   if(watch){
     clearInterval(watch.helloTimer);
     clearTimeout(watch.timeoutTimer); clearTimeout(watch.preTimer);
-    clearTimeout(watch.streamTimer);
+    clearTimeout(watch.streamTimer); clearInterval(watch.frameTimer);
     try{ if(watch.pendingCall) watch.pendingCall.close(); }catch(e){}
     try{ if(watch.call) watch.call.close(); }catch(e){}
     try{ if(watch.conn) watch.conn.close(); }catch(e){}

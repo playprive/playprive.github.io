@@ -785,14 +785,14 @@ function setAutoAccept(on){
   $("autoAcceptLive").checked = on;
   if(host){
     host.autoAccept = on;
-    if(on) [...host.viewers.values()].filter(e => e.status === "pending").forEach(e => approve(e.conn.peer));
+    if(on) [...host.viewers.values()].filter(e => e.status === "pending" || e.status === "connecting").forEach(e => approve(e.conn.peer));
   }
   log("Aceitar automatico " + (on ? "ligado: quem tem o codigo entra direto." : "desligado: voce aprova cada entrada."));
 }
 function approve(peerId){
   if(!host) return;
   const h = host;
-  const e = h.viewers.get(peerId); if(!e || e.status !== "pending") return;
+  const e = h.viewers.get(peerId); if(!e || (e.status !== "pending" && e.status !== "connecting")) return;
   const assistindo = [...h.viewers.values()].filter(x => x.status === "watching").length;
   if(assistindo >= 8){
     log("Lotado (8 assistindo): recusando " + e.name + ".");
@@ -950,7 +950,7 @@ function renderViewers(){
       kick.onclick = () => kickViewer(e.conn.peer);
       div.appendChild(kick);
     }
-    if(e.status === "pending"){
+    if(e.status === "pending" || e.status === "connecting"){
       const ok = document.createElement("button"); ok.className = "main"; ok.textContent = "Aprovar";
       ok.onclick = () => approve(e.conn.peer);
       const no = document.createElement("button"); no.className = "ghost"; no.textContent = "Recusar";
@@ -1513,7 +1513,7 @@ async function joinWatch(){
   watch = { peer:null, conn:null, call:null, name, state:"connecting", helloTimer:null, hostId, seq, token:null, relayCycles:0 };
   connectWatch(false);
 }
-function relayReconnectWatch(){
+function relayReconnectWatch(preApproval){
   if(!watch) return;
   if(watch.relayCycles >= 2){
     watchDiag("relay também não fechou");
@@ -1522,9 +1522,9 @@ function relayReconnectWatch(){
   }
   watch.relayCycles++;
   watchDiag("tentando de novo via relay (" + watch.relayCycles + " de 2)");
-  watchMsg("Tentando pelo servidor de reserva, sem precisar aprovar de novo…");
+  watchMsg(preApproval ? "Sem resposta ainda. Tentando pelo servidor de reserva…" : "Tentando pelo servidor de reserva, sem precisar aprovar de novo…");
   const w = watch;
-  clearInterval(w.helloTimer); clearTimeout(w.streamTimer); clearTimeout(w.timeoutTimer);
+  clearInterval(w.helloTimer); clearTimeout(w.streamTimer); clearTimeout(w.timeoutTimer); clearTimeout(w.preTimer);
   try{ if(w.call) w.call.close(); }catch(e){}
   try{ if(w.conn) w.conn.close(); }catch(e){}
   try{ if(w.peer) w.peer.destroy(); }catch(e){}
@@ -1542,6 +1542,14 @@ async function connectWatch(relayOnly){
     watchMsg("Não conectou em 25 segundos. Confere o código e tenta de novo.");
     leaveWatch();
   }, 25000);
+  // Trava pre-aprovacao: sem waiting/approved em 10s, o hello nao foi
+  // confirmado (canal de dados nao abriu) -> tenta via relay.
+  clearTimeout(w.preTimer);
+  w.preTimer = setTimeout(() => {
+    if(watch !== w || w.state !== "connecting") return;
+    watchDiag("sem resposta, tentando via relay");
+    relayReconnectWatch(true);
+  }, 10000);
   const sairDepois = () => setTimeout(() => { if(watch === w) leaveWatch(); }, 2500);
   peer.on("open", () => {
     if(watch !== w) return;
@@ -1560,11 +1568,11 @@ async function connectWatch(relayOnly){
     });
     conn.on("data", data => {
       if(!data || watch !== w) return;
-      if(data.type === "waiting"){ if(w.state === "connecting"){ w.state = "waiting"; watchDiag("aguardando aprovação"); } watchMsg("Pedido enviado. Esperando a aprovação de quem transmite…"); }
+      if(data.type === "waiting"){ clearTimeout(w.preTimer); if(w.state === "connecting"){ w.state = "waiting"; watchDiag("aguardando aprovação"); } watchMsg("Pedido enviado. Esperando a aprovação de quem transmite…"); }
       else if(data.type === "approved"){
         if(data.token) w.token = data.token;
         if(w.state === "approved" || w.state === "watching") return;
-        w.state = "approved"; watchDiag("aprovado"); watchMsg("Aprovado! Conectando o vídeo…");
+        clearTimeout(w.preTimer); w.state = "approved"; watchDiag("aprovado"); watchMsg("Aprovado! Conectando o vídeo…");
         if(w.pendingCall){ const pc = w.pendingCall; w.pendingCall = null; answerWatchCall(pc); }
         clearTimeout(w.streamTimer);
         w.streamTimer = setTimeout(() => {
@@ -1669,7 +1677,7 @@ function stopAmbient(){ if(ambientTimer){ clearInterval(ambientTimer); ambientTi
 function leaveWatch(){
   if(watch){
     clearInterval(watch.helloTimer);
-    clearTimeout(watch.timeoutTimer);
+    clearTimeout(watch.timeoutTimer); clearTimeout(watch.preTimer);
     clearTimeout(watch.streamTimer);
     try{ if(watch.pendingCall) watch.pendingCall.close(); }catch(e){}
     try{ if(watch.call) watch.call.close(); }catch(e){}

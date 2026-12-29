@@ -623,6 +623,21 @@
   .vbar input.vol::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-4.5px;border-radius:50%;
     background:#fff;border:none;box-shadow:0 1px 4px rgba(0,0,0,.5)}
 .live-badge,.vlive{font-size:9px!important;letter-spacing:.12em;padding:4px 9px!important;border-radius:99px!important;background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.06))!important;backdrop-filter:blur(14px) saturate(190%) brightness(1.15);-webkit-backdrop-filter:blur(14px) saturate(190%) brightness(1.15);border:1px solid rgba(255,255,255,.35)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 4px 14px rgba(0,0,0,.25);color:#fff!important}
+
+  /* qualidade fixa estilo YouTube (espectador) */
+  .vbar .qbtn{width:auto;min-width:52px;padding:0 12px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.03em}
+  .qmenu{position:absolute;right:0;bottom:calc(100% + 12px);min-width:172px;padding:6px;border-radius:16px;z-index:20;
+    background:linear-gradient(165deg,rgba(19,25,38,.96),rgba(14,18,25,.96));border:1px solid rgba(201,168,106,.45);
+    box-shadow:0 18px 44px rgba(0,0,0,.5);backdrop-filter:blur(18px) saturate(160%)}
+  .qmenu[hidden]{display:none}
+  .qmenu .qtitle{padding:7px 10px 5px;font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#c9a86a}
+  .vbar .qmenu button{display:flex;width:100%;height:38px;border-radius:10px;justify-content:space-between;align-items:center;
+    padding:0 10px;font-size:13px;font-weight:700;color:#e8ecf3;text-align:left}
+  .vbar .qmenu button::after{display:none}
+  .vbar .qmenu button:hover{transform:none}
+  .vbar .qmenu button.sel{color:#e3c98f;background:rgba(201,168,106,.16)}
+  .vbar .qmenu button .qcheck{opacity:0;color:#c9a86a}
+  .vbar .qmenu button.sel .qcheck{opacity:1}
 </style>
 </head>
 <body>
@@ -812,6 +827,7 @@
               <span class="vlive"><i></i>AO VIVO</span><span class="vsep"></span>
               <button id="btn-mute" onclick="toggleMute()" data-label="Silenciar" aria-label="Silenciar"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
               <input class="vol" id="viewer-vol" type="range" min="0" max="100" value="100" oninput="setVolume(this)" title="Volume" aria-label="Volume">
+              <span style="position:relative;display:inline-flex"><button type="button" class="qbtn" id="btn-quality" data-label="Qualidade" aria-label="Qualidade" aria-haspopup="menu" aria-expanded="false">Auto</button><span class="qmenu" id="quality-menu" role="menu" hidden><span class="qtitle" style="display:block">Qualidade</span><button type="button" role="menuitemradio" data-quality="auto"><span>Automática</span><span class="qcheck">✓</span></button><button type="button" role="menuitemradio" data-quality="1080"><span>1080p</span><span class="qcheck">✓</span></button><button type="button" role="menuitemradio" data-quality="720"><span>720p</span><span class="qcheck">✓</span></button><button type="button" role="menuitemradio" data-quality="480"><span>480p</span><span class="qcheck">✓</span></button><button type="button" role="menuitemradio" data-quality="360"><span>360p</span><span class="qcheck">✓</span></button><button type="button" role="menuitemradio" data-quality="240"><span>240p</span><span class="qcheck">✓</span></button></span></span>
               <button onclick="togglePip()" data-label="Desanexar vídeo" aria-label="Desanexar vídeo"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="6" height="4" rx="1" fill="currentColor" stroke="none"/></svg></button>
               <span class="vsep"></span>
               <button onclick="goFullscreen()" data-label="Tela cheia" aria-label="Tela cheia"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
@@ -1317,7 +1333,7 @@ function onViewerRequest(conn){
     return;
   }
   const entry = { name:"Alguém", conn, call:null, status:"pending", gotHello:false, helloTimer:null,
-    helloToasted:false, lastChatAt:0, callAttempts:0, bitrate:5000000, prevStats:null,
+    helloToasted:false, lastChatAt:0, callAttempts:0, bitrate:5000000, quality:"auto", prevStats:null,
     expireTimer:null, retryTimer:null, kickTimer:null, statsTimer:null };
   host.viewers.set(conn.peer, entry);
   // Pendente que nunca manda hello (fantasma/flood) expira em 30s.
@@ -1378,6 +1394,9 @@ function onViewerRequest(conn){
           toast(entry.name + " quer assistir. Aprove ou recuse na lista.");
         }
       }
+    } else if (data.type === "quality"){
+      const q = validQuality(data.value);
+      if (q !== null && entry.quality !== q){ entry.quality = q; applySenderLimits(entry); }
     } else if (data.type === "route" && ["DIRETO","CLOUDFLARE","RELAY"].includes(data.tag)){
       if (entry.route !== data.tag){ entry.route = data.tag; renderHostLists(); }
     } else if (data.type === "recall" && entry.status === "watching"){
@@ -1401,6 +1420,21 @@ function onViewerRequest(conn){
   renderHostLists();
 }
 
+
+const QUALITY_PRESETS = {1080:{bitrate:7000000,fps:60},720:{bitrate:3000000,fps:60},
+  480:{bitrate:1500000,fps:30},360:{bitrate:800000,fps:30},240:{bitrate:400000,fps:30}};
+function validQuality(v){ return v==="auto" || Object.prototype.hasOwnProperty.call(QUALITY_PRESETS, v) ? (v==="auto"?"auto":Number(v)) : null; }
+function qualityEncoding(entry, track){
+  const q = entry.quality || "auto";
+  let srcShort = 0;
+  try{ const st = track && track.getSettings ? track.getSettings() : {};
+    if(st.width && st.height) srcShort = Math.min(st.width, st.height);
+    else if(st.height) srcShort = st.height; }catch(e){}
+  if(!srcShort) srcShort = 1080;
+  if(q==="auto") return {scale:1, bitrate:entry.bitrate || 5000000, fps:60, degradation:"maintain-framerate"};
+  const p = QUALITY_PRESETS[q];
+  return {scale:Math.max(1, srcShort/q), bitrate:p.bitrate, fps:p.fps, degradation:"maintain-resolution"};
+}
 function applySenderLimits(entry){
   const pc = entry.call && entry.call.peerConnection;
   if (!pc) return;
@@ -1410,8 +1444,11 @@ function applySenderLimits(entry){
       const params = sender.getParameters();
       if (!params.encodings || !params.encodings.length) params.encodings = [{}];
       if (sender.track.kind === "video"){
-        params.encodings[0].maxBitrate = Math.round(entry.bitrate);
-        params.degradationPreference = "maintain-framerate";
+        const qe = qualityEncoding(entry, sender.track);
+        params.encodings[0].maxBitrate = Math.round(qe.bitrate);
+        params.encodings[0].scaleResolutionDownBy = qe.scale;
+        params.encodings[0].maxFramerate = qe.fps;
+        params.degradationPreference = qe.degradation;
       } else if (sender.track.kind === "audio"){
         params.encodings[0].maxBitrate = 128000;
         params.encodings[0].networkPriority = "high";
@@ -1449,7 +1486,7 @@ function watchStats(peerId, entry){
       let next = entry.bitrate;
       if (lossPct > 4 || (rtt != null && rtt > 250)) next = Math.max(1500000, entry.bitrate * 0.7);
       else if (lossPct < 1 && (rtt == null || rtt < 120)) next = Math.min(6000000, entry.bitrate * 1.15);
-      if (Math.abs(next - entry.bitrate) > 50000){
+      if ((entry.quality || "auto") === "auto" && Math.abs(next - entry.bitrate) > 50000){
         entry.bitrate = next;
         applySenderLimits(entry);
       }
@@ -1654,6 +1691,48 @@ function stopHost(notify){
 /* ============ QUEM ASSISTE ============ */
 let viewer = null; // {peer, conn, call, name, state, startedAt, timer, streamTimer}
 
+
+// ===== Qualidade fixa do espectador (estilo YouTube) =====
+const QUALITY_VALUES = ["auto",1080,720,480,360,240];
+let viewerQuality = (()=>{ try{ const q=localStorage.getItem("tela-prive-qualidade");
+  const n=Number(q); return QUALITY_VALUES.includes(n)?n:"auto"; }catch(e){ return "auto"; } })();
+function qualityLabel(q){ return q==="auto" ? "Auto" : q+"p"; }
+function renderQualityMenu(){
+  const b=document.getElementById("btn-quality"); if(b) b.textContent=qualityLabel(viewerQuality);
+  document.querySelectorAll("#quality-menu [data-quality]").forEach(el=>{
+    const v=el.dataset.quality==="auto"?"auto":Number(el.dataset.quality);
+    el.classList.toggle("sel", v===viewerQuality);
+    el.setAttribute("aria-checked", v===viewerQuality ? "true" : "false");
+  });
+}
+function sendQuality(){
+  try{ const c=(viewer && viewer.conn); if(c) c.send({type:"quality", value:viewerQuality}); }catch(e){}
+}
+function setViewerQuality(v){
+  if(!QUALITY_VALUES.includes(v)) return;
+  viewerQuality=v;
+  try{ localStorage.setItem("tela-prive-qualidade", String(v)); }catch(e){}
+  renderQualityMenu(); sendQuality();
+}
+function toggleQualityMenu(force){
+  const m=document.getElementById("quality-menu"), b=document.getElementById("btn-quality");
+  if(!m) return;
+  const open = force!==undefined ? force : m.hidden;
+  m.hidden=!open; if(b) b.setAttribute("aria-expanded", open?"true":"false");
+}
+(function initQualityMenu(){
+  const b=document.getElementById("btn-quality"), m=document.getElementById("quality-menu");
+  if(!b||!m) return;
+  renderQualityMenu();
+  b.addEventListener("click", e=>{ e.stopPropagation(); toggleQualityMenu(); });
+  m.addEventListener("click", e=>{ e.stopPropagation();
+    const el=e.target.closest("[data-quality]"); if(!el) return;
+    setViewerQuality(el.dataset.quality==="auto"?"auto":Number(el.dataset.quality));
+    toggleQualityMenu(false);
+  });
+  document.addEventListener("click", e=>{ if(!m.hidden && !m.contains(e.target) && e.target!==b) toggleQualityMenu(false); });
+  document.addEventListener("keydown", e=>{ if(e.key==="Escape") toggleQualityMenu(false); });
+})();
 function goViewer(){
   show("screen-viewer");
   $("viewer-form").style.display = "block";
@@ -1763,7 +1842,7 @@ async function connectViewer(relayOnly){
     conn.on("open", ()=>{
       diag("pedido enviado");
       const hello = () => { try{ conn.send({ type:"hello", name, token: viewer.token || undefined }); }catch(e){} };
-      hello();
+      hello(); sendQuality();
       clearInterval(viewer.helloTimer);
       viewer.helloTimer = setInterval(()=>{
         if (!viewer || viewer.state === "watching"){ clearInterval(viewer && viewer.helloTimer); return; }
@@ -1782,6 +1861,7 @@ async function connectViewer(relayOnly){
         if (viewer.state === "approved" || viewer.state === "watching") return;
         clearTimeout(viewer.preTimer);
         viewer.state = "approved";
+        sendQuality();
         diag("aprovado"); armFrameWatchdog();
         if (viewer.pendingCall){ const pc = viewer.pendingCall; viewer.pendingCall = null; answerCall(pc); }
         waitScreen("Aprovado!", "Conectando o vídeo...", true);
